@@ -610,11 +610,11 @@ The software adopts a multi-level architecture, structured around three key laye
 
 \subsubsection{Design Patterns and Implementation Details}
 \begin{itemize}
-    \item \textbf{Data Access Object (DAO) Pattern}: The \texttt{BenchmarkDao} interface defines nine methods: \texttt{init()}, \texttt{clearDatabase()}, \texttt{insertPlayers()}, \texttt{getPlayerWithRelations()}, \texttt{updateInventoryAmount()},
+    \item \textbf{Data Access Object (DAO) Pattern}: The \texttt{BenchmarkDao} interface defines ten methods: \texttt{init()}, \texttt{clearDatabase()}, \texttt{insertPlayers()}, \texttt{getPlayerWithRelations()}, \texttt{updateInventoryAmount()}, \texttt{deletePlayer()},
         \\
         \texttt{searchLegendaryOwners()}, \texttt{searchActiveLegendaryOfType()}, \texttt{refreshStatistics()}, and \texttt{close()}. This abstraction guarantees that the benchmarking execution loop remains entirely decoupled from concrete persistence drivers.
-    \item \textbf{Relational Query and Batch Execution}: The \texttt{PostgresDao} implementation uses JDBC prepared statement batching along with the \texttt{reWriteBatchedInserts=true} connection property to optimize multi-row insertions. For point retrieval (\texttt{GET}), it executes two parameterized \texttt{SELECT} statements (including a \texttt{LEFT JOIN} across \texttt{teams} and \texttt{team\_members}, plus a lookup on \texttt{item\_player}) to reconstruct the full player profile. For updates (\texttt{UPDATE}), it executes a joined \texttt{UPDATE ... FROM items} statement followed by an explicit \texttt{connection.commit()}. For the multi-criteria searches (\texttt{SEARCH\_LEG} and \texttt{SEARCH\_ACT}), it executes a single \texttt{SELECT} on \texttt{players} filtered by a correlated \texttt{EXISTS} subquery that joins \texttt{team\_members} with the \texttt{pokemons} catalog, restricted to the player's \texttt{current\_team} for \texttt{SEARCH\_ACT}. Because each insertion run empties the tables with \texttt{TRUNCATE}, which resets the optimizer statistics, \texttt{refreshStatistics()} executes \texttt{ANALYZE} once after the insertion benchmark, outside any timed section, so that the query planner relies on up-to-date statistics.
-    \item \textbf{Object-Oriented Transaction and Cache Management}: \texttt{ObjectDbDao} manages bulk persistence through an active JPA \texttt{EntityManager} transaction using cascade reachability (with periodic \texttt{flush()}/\texttt{clear()} calls every $5\,000$ players), whereas \texttt{ObjectBoxDao} executes atomic batch \texttt{put()} operations inside native \texttt{store.runInTx()} blocks. During \texttt{GET} benchmarks, \texttt{ObjectDbDao} invokes \texttt{em.clear()} prior to \texttt{em.find()} and \texttt{ObjectBoxDao} invokes \texttt{store.closeThreadResources()} before querying \texttt{Player\_.playername}, ensuring session caches are bypassed before traversing all nested relations. For \texttt{UPDATE} operations, \texttt{ObjectDbDao} relies on JPA dirty tracking to flush in-memory \texttt{Map} mutations upon transaction commit, while \texttt{ObjectBoxDao} locates the target \texttt{InventoryEntry} and explicitly persists it via \texttt{put()} inside \texttt{store.runInTx()}.
+    \item \textbf{Relational Query and Batch Execution}: The \texttt{PostgresDao} implementation uses JDBC prepared statement batching along with the \texttt{reWriteBatchedInserts=true} connection property to optimize multi-row insertions. For point retrieval (\texttt{GET}), it executes two parameterized \texttt{SELECT} statements (including a \texttt{LEFT JOIN} across \texttt{teams} and \texttt{team\_members}, plus a lookup on \texttt{item\_player}) to reconstruct the full player profile. For updates (\texttt{UPDATE}), it executes a joined \texttt{UPDATE ... FROM items} statement followed by an explicit \texttt{connection.commit()}. For deletions (\texttt{DELETE}), it first sets \texttt{current\_team} to \texttt{NULL} to break the circular reference between \texttt{players} and \texttt{teams}, then executes four \texttt{DELETE} statements on \texttt{item\_player}, \texttt{team\_members}, \texttt{teams} and \texttt{players}, followed by an explicit \texttt{connection.commit()}. For the multi-criteria searches (\texttt{SEARCH\_LEG} and \texttt{SEARCH\_ACT}), it executes a single \texttt{SELECT} on \texttt{players} filtered by a correlated \texttt{EXISTS} subquery that joins \texttt{team\_members} with the \texttt{pokemons} catalog, restricted to the player's \texttt{current\_team} for \texttt{SEARCH\_ACT}. Because each insertion run empties the tables with \texttt{TRUNCATE}, which resets the optimizer statistics, \texttt{refreshStatistics()} executes \texttt{ANALYZE} once after the insertion benchmark, outside any timed section, so that the query planner relies on up-to-date statistics.
+    \item \textbf{Object-Oriented Transaction and Cache Management}: \texttt{ObjectDbDao} manages bulk persistence through an active JPA \texttt{EntityManager} transaction using cascade reachability (with periodic \texttt{flush()}/\texttt{clear()} calls every $5\,000$ players), whereas \texttt{ObjectBoxDao} executes atomic batch \texttt{put()} operations inside native \texttt{store.runInTx()} blocks. During \texttt{GET} benchmarks, \texttt{ObjectDbDao} invokes \texttt{em.clear()} prior to \texttt{em.find()} and \texttt{ObjectBoxDao} invokes \texttt{store.closeThreadResources()} before querying \texttt{Player\_.playername}, ensuring session caches are bypassed before traversing all nested relations. For \texttt{UPDATE} operations, \texttt{ObjectDbDao} relies on JPA dirty tracking to flush in-memory \texttt{Map} mutations upon transaction commit, while \texttt{ObjectBoxDao} locates the target \texttt{InventoryEntry} and explicitly persists it via \texttt{put()} inside \texttt{store.runInTx()}. For \texttt{DELETE}, \texttt{ObjectDbDao} calls \texttt{em.remove()} on the \texttt{Player} after clearing the persistence context, and the removal is propagated to its teams by \texttt{CascadeType.ALL}, whereas \texttt{ObjectBoxDao} has no cascading removal: after locating the player by name, it explicitly removes the team members, teams, inventory entries and items with \texttt{remove()} calls inside a single \texttt{store.runInTx()}.
 \end{itemize}
 
 \subsection{Dataset generation}
@@ -641,7 +641,7 @@ For each generated player profile:
 
 \section{Experimentation and Benchmarking Protocol}
 \label{sec:protocol}
-This section presents the benchmarking protocol designed to produce the experimental measurements evaluated in Section~\ref{sec:results}. Specifically, it covers the hardware and software environment, the way each operation is timed, and the exact semantics of the five evaluated operations. The goal of the protocol is that every difference observed between PostgreSQL, ObjectDB and ObjectBox can be attributed to the database system itself rather than to the workload, the data, or the measurement procedure.
+This section presents the benchmarking protocol designed to produce the experimental measurements evaluated in Section~\ref{sec:results}. Specifically, it covers the hardware and software environment, the way each operation is timed, and the exact semantics of the six evaluated operations. The goal of the protocol is that every difference observed between PostgreSQL, ObjectDB and ObjectBox can be attributed to the database system itself rather than to the workload, the data, or the measurement procedure.
 
 \subsection{Benchmark environment}
 \label{subsec:environment}
@@ -704,7 +704,7 @@ All benchmarks were executed on a single workstation, in a single run of the ben
 \label{subsec:methodology}
 
 \subsubsection{Execution workflow}
-Figure~\ref{fig:workflow} shows the sequence executed by \texttt{BenchmarkRunner} for every dataset size $N \in \{1\text{K}, 10\text{K}, 100\text{K}, 1\text{M}\}$ and every system. The insertion benchmark always comes first, since it populates the database used by all the following operations. The statistics refresh (\texttt{refreshStatistics()}, an \texttt{ANALYZE} for PostgreSQL and a no-op for the two object databases) is executed once, outside any timed section. The read-only operations follow, and the update benchmark comes last so that it cannot change the data seen by the reads.
+Figure~\ref{fig:workflow} shows the sequence executed by \texttt{BenchmarkRunner} for every dataset size $N \in \{1\text{K}, 10\text{K}, 100\text{K}, 1\text{M}\}$ and every system. The insertion benchmark always comes first, since it populates the database used by all the following operations. The statistics refresh (\texttt{refreshStatistics()}, an \texttt{ANALYZE} for PostgreSQL and a no-op for the two object databases) is executed once, outside any timed section. The read-only operations follow, and the update and delete benchmarks come last so that they cannot change the data seen by the reads.
 
 \begin{figure}[H]
     \centering
@@ -722,8 +722,9 @@ Figure~\ref{fig:workflow} shows the sequence executed by \texttt{BenchmarkRunner
         \node[phase, below=9mm of get] (leg) {SEARCH\_LEG\\$6$ runs};
         \node[phase, left=of leg] (act) {SEARCH\_ACT\\$6$ runs};
         \node[phase, left=of act] (upd) {UPDATE\\$6$ runs};
-        \node[untimed, left=of upd] (close) {\texttt{close()}};
-        \node[untimed, left=of close] (gc) {GC, next system};
+        \node[phase, left=of upd] (dele) {DELETE\\$6$ runs};
+        \node[untimed, below=9mm of dele] (close) {\texttt{close()}};
+        \node[untimed, right=of close] (gc) {GC, next system};
 
         \draw[arr] (load) -- (init);
         \draw[arr] (init) -- (ins);
@@ -732,10 +733,11 @@ Figure~\ref{fig:workflow} shows the sequence executed by \texttt{BenchmarkRunner
         \draw[arr] (get) -- (leg);
         \draw[arr] (leg) -- (act);
         \draw[arr] (act) -- (upd);
-        \draw[arr] (upd) -- (close);
+        \draw[arr] (upd) -- (dele);
+        \draw[arr] (dele) -- (close);
         \draw[arr] (close) -- (gc);
 
-        \node[phase, below=10mm of gc, text width=0.9cm, minimum height=5mm] (lt) {};
+        \node[phase, below=10mm of close, text width=0.9cm, minimum height=5mm] (lt) {};
         \node[right=1mm of lt, font=\footnotesize] (ltt) {timed phase (run 1 = warm-up, runs 2--6 averaged)};
         \node[untimed, right=4mm of ltt, text width=0.9cm, minimum height=5mm] (lu) {};
         \node[right=1mm of lu, font=\footnotesize] {not timed};
@@ -847,7 +849,8 @@ No partial result is used for ObjectDB at $1$M players, so the comparison at tha
 \subsection{Evaluated operations}
 \label{subsec:operations}
 
-The benchmark evaluates five operations that correspond to the use cases of the RPG domain described in Section~\ref{sec:usecases}: creating the player base, loading a profile, modifying it, and searching across all players for matchmaking. Table~\ref{tab:operations} summarizes them.
+The benchmark evaluates six operations that correspond to the use cases of the RPG domain described in Section~\ref{sec:usecases}: creating the player base, loading a profile, modifying it, searching across all players for matchmaking, and deleting a player account.
+Table~\ref{tab:operations} summarizes them.
 
 \begin{table}[H]
     \centering
@@ -865,6 +868,8 @@ The benchmark evaluates five operations that correspond to the use cases of the 
         SEARCH\_LEG                 & Return the names of all other players who own a legendary Pokemon in \emph{any} of their teams.                                       & Read (scan)      & All players           \\
         \addlinespace[3pt]
         SEARCH\_ACT                 & Return the names of all other players whose \emph{active} team contains a legendary Pokemon of primary type \texttt{Dragon}.         & Read (scan)      & All players           \\
+        \addlinespace[3pt]
+        DELETE                      & Delete one player by its name together with its complete graph (teams, team members, inventory entries) and commit the transaction. & Write (point)   & One graph             \\
         \bottomrule
     \end{tabularx}
     \caption{The five evaluated operations.}
@@ -916,6 +921,8 @@ The number of players returned by these searches grows linearly with $N$, so the
 
 The two searches thus bracket the typical behaviour of a filter: \texttt{SEARCH\_LEG} returns most of the player base and is dominated by the cost of traversing and returning results, whereas \texttt{SEARCH\_ACT} returns a small subset and is dominated by the cost of evaluating the predicate over the whole population.
 
+\paragraph{DELETE.} Deletion measures the cost of removing a complete object graph, as when an account is closed. The six runs delete six distinct players. In PostgreSQL, the player is spread over four tables: \texttt{current\_team} is first set to \texttt{NULL} to break the circular reference between \texttt{players} and \texttt{teams}, then the rows of \texttt{item\_player}, \texttt{team\_members}, \texttt{teams} and \texttt{players} are deleted in an order that respects the foreign keys. In ObjectDB, the player is found and \texttt{em.remove()} is enough, because \texttt{CascadeType.ALL} propagates the removal to its \texttt{Team} entities and the embedded Pokemon and items disappear with their owner. ObjectBox has no cascading removal: the player is first located by name, then its teams, team members, inventory entries and items, which are all separate objects (about $36.75$ per player on average), are removed explicitly inside a single \texttt{store.runInTx()}. This operation shows how much work each paradigm requires to delete what the application sees as one object.
+
 \subsection{Threats to validity}
 \label{subsec:validity}
 The protocol has limitations that must be kept in mind when interpreting the results.
@@ -963,6 +970,11 @@ The raw timing results collected across all benchmarking suites are summarized i
         \multicolumn{5}{l}{\textbf{SEARCH\_ACT Avg Time (ms)}}                                                                           \\
         \quad PostgreSQL          &                        &                         &                          &                            \\
         \quad ObjectDB            &                        &                         &                          &                            \\
+        \quad ObjectBox           &                        &                         &                          &                            \\
+        \midrule
+        \multicolumn{5}{l}{\textbf{DELETE Average Time (ms)}}                                                                           \\
+        \quad PostgreSQL          &                        &                         &                          &                            \\
+        \quad ObjectDB            &                        &                         &                          & N/A*                       \\
         \quad ObjectBox           &                        &                         &                          &                            \\
         \bottomrule
     \end{tabular}
@@ -1040,6 +1052,7 @@ Insertion latency highlights the fundamental architectural divergence between re
     \caption{Bulk insertion latency across dataset sizes ($1\text{K}$ to $1\text{M}$ players). Parallel slopes confirm linear $O(N)$ scaling, with ObjectDB and ObjectBox outperforming PostgreSQL by an order of magnitude.}
     \label{fig:bench_insert}
 \end{figure}
+
 
 \subsubsection{Point retrieval (GET) and graph traversal latency}
 Point retrieval measures the cost of locating a single \texttt{Player} by identifier and reconstructing its complete object graph (owned teams, team rosters, and inventory items), as shown in Figure~\ref{fig:bench_get_update} (left):
@@ -1164,6 +1177,17 @@ Transactional updates evaluate the overhead of mutating an existing persistent p
     \item \textbf{ObjectBox:} ObjectBox achieves comparable update performance, recording $0.27\text{ ms}$ at $1\text{K}$, $0.29\text{ ms}$ at $10\text{K}$, and $0.41\text{ ms}$ at $100\text{K}$ ($4.41\times$ to $7.28\times$ faster than PostgreSQL). Unlike its flat read profile, ObjectBox's latency increases by $+51.9\%$ between $1\text{K}$ and $100\text{K}$ ($0.27\text{ ms}$ to $0.41\text{ ms}$), becoming slightly slower ($1.26\times$ to $1.32\times$) than ObjectDB at $10\text{K}$ and $100\text{K}$. Updating a player graph in ObjectBox requires re-serializing modified FlatBuffer records and synchronizing intermediate relation entities (such as \texttt{InventoryEntry} and \texttt{Team} links) inside \texttt{store.runInTx()}.
 \end{itemize}
 
+\subsubsection{Entity deletion}
+Deletion evaluates the cost of removing a complete player graph and committing the change:
+
+\begin{itemize}
+    \item \textbf{PostgreSQL:}
+
+    \item \textbf{ObjectDB:}
+
+    \item \textbf{ObjectBox:}
+\end{itemize}
+
 \subsubsection{Multi-criteria search - TODO}
 Multi-criteria searches evaluate how each system filters the whole population of players on criteria spread across their object graph, either over all of a player's teams (\texttt{SEARCH\_LEG}) or over the active team only (\texttt{SEARCH\_ACT}):
 
@@ -1219,6 +1243,8 @@ Table~\ref{tab:overall_comparison} contrasts the three evaluated systems across 
         \addlinespace[4pt]
         \textbf{Update Latency}                 & Moderate ($1.74$ to $2.11\text{ ms}$, network \& WAL sync)                     & \textbf{Lowest at scale} ($0.23$ to $0.33\text{ ms}$)                            & Very low ($0.27$ to $0.41\text{ ms}$)                                             \\
         \addlinespace[4pt]
+        \textbf{Delete Latency}                 &                                                                                &                                                                                  &                                                                                   \\
+        \addlinespace[4pt]
         \textbf{Multi-criteria Search}          &                                                                                &                                                                                  &                                                                                   \\
         \addlinespace[4pt]
         \textbf{Scalability Limit (1M Players)} & \textbf{Completed} without restriction                                         & Blocked by free license ($1\text{M}$ entity cap)                                 & \textbf{Completed} without restriction                                     \\
@@ -1252,7 +1278,7 @@ Table~\ref{tab:overall_comparison} contrasts the three evaluated systems across 
         \begin{itemize}
                 % TODO: modifier min et max
             \item \emph{Pros:} Proven scalability up to and beyond $1\,000\,000$ player profiles; sub-millisecond point retrieval latency (\textbf{[min]} to \textbf{[max]}\text{ ms}) that remains nearly invariant up to $1\text{M}$ players thanks to memory-mapped I/O and FlatBuffers; cross-language native engine ideal for resource-constrained devices; compile-time type safety via generated query builders.
-            \item \emph{Cons:} Proprietary, non-standard API causing vendor lock-in; lacks native key-value map storage (requiring auxiliary \texttt{InventoryEntry} entities).
+            \item \emph{Cons:} Proprietary, non-standard API causing vendor lock-in; lacks native key-value map storage (requiring auxiliary \texttt{InventoryEntry} entities); no cascading removal, so every sub-object of a player must be deleted explicitly.
         \end{itemize}
 \end{itemize}
 
