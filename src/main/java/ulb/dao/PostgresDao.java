@@ -306,6 +306,36 @@ public class PostgresDao implements BenchmarkDao {
     }
 
     @Override
+    public void deletePlayer(String playername) throws DaoException {
+        String[] sqls = {
+                "UPDATE players SET current_team = NULL WHERE playername = ?",
+                "DELETE FROM item_player WHERE playername = ?",
+                "DELETE FROM team_members WHERE playername = ?",
+                "DELETE FROM teams WHERE playername = ?",
+                "DELETE FROM players WHERE playername = ?"
+        };
+        try {
+            for (int i = 0; i < sqls.length; i++) {
+                try (PreparedStatement ps = connection.prepareStatement(sqls[i])) {
+                    ps.setString(1, playername);
+                    int n = ps.executeUpdate();
+                    if (i == sqls.length - 1 && n != 1) {
+                        throw new IllegalArgumentException("Player not found: " + playername);
+                    }
+                }
+            }
+            connection.commit();
+        } catch (Exception e) {
+            try {
+                connection.rollback();
+            } catch (SQLException rollbackEx) {
+                e.addSuppressed(rollbackEx);
+            }
+            throw new DaoException("Error while deleting player with PostgreSQL", e);
+        }
+    }
+
+    @Override
     public void refreshStatistics() throws DaoException {
         // TRUNCATE resets the planner statistics, so without this the first queries may get a bad plan
         try (var stmt = connection.createStatement()) {

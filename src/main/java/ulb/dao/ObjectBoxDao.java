@@ -217,6 +217,41 @@ public class ObjectBoxDao implements BenchmarkDao {
         return playerBox.query().notEqual(Player_.playername, requester, StringOrder.CASE_SENSITIVE);
     }
 
+    @Override
+    public void deletePlayer(String playername) {
+        store.closeThreadResources();
+
+        Query<Player> query = playerBox.query().equal(Player_.playername, playername, StringOrder.CASE_SENSITIVE)
+                .build();
+        try {
+            Player player = query.findFirst();
+            if (player == null) {
+                throw new IllegalArgumentException("Player not found: " + playername);
+            }
+            store.runInTx(() -> {
+                Box<Team> teamBox = store.boxFor(Team.class);
+                Box<Pokemon> pokemonBox = store.boxFor(Pokemon.class);
+                Box<InventoryEntry> invBox = store.boxFor(InventoryEntry.class);
+                Box<Item> itemBox = store.boxFor(Item.class);
+
+                for (Team team : player.getTeams()) {
+                    pokemonBox.remove(new ArrayList<>(team.getMembers()));
+                    teamBox.remove(team);
+                }
+                for (InventoryEntry entry : player.getInventoryItemsCount()) {
+                    Item item = entry.getItem().getTarget();
+                    if (item != null) {
+                        itemBox.remove(item);
+                    }
+                    invBox.remove(entry);
+                }
+                playerBox.remove(player);
+            });
+        } finally {
+            query.close();
+        }
+    }
+
     private List<String> findNames(Query<Player> query) {
         try {
             return Arrays.asList(query.property(Player_.playername).findStrings());

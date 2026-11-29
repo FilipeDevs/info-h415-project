@@ -16,6 +16,8 @@ public interface BenchmarkDao extends AutoCloseable {
 
     void updateInventoryAmount(String playername, String itemName, int amount) throws DaoException;
 
+    void deletePlayer(String playername) throws DaoException;
+
     List<String> searchLegendaryOwners(String requester) throws DaoException;
 
     List<String> searchActiveLegendaryOfType(String requester, String type) throws DaoException;

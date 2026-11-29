@@ -156,6 +156,25 @@ public class ObjectDbDao implements BenchmarkDao {
     }
 
     @Override
+    public void deletePlayer(String playername) {
+        em.clear();
+        em.getTransaction().begin();
+        try {
+            Player player = em.find(Player.class, playername);
+            if (player == null) {
+                throw new IllegalArgumentException("Player not found: " + playername);
+            }
+            em.remove(player); // cascade to teams (CascadeType.ALL)
+            em.getTransaction().commit();
+        } catch (Exception e) {
+            if (em.getTransaction().isActive()) {
+                em.getTransaction().rollback();
+            }
+            throw e;
+        }
+    }
+
+    @Override
     public void close() {
         if (em != null && em.isOpen())
             em.close();

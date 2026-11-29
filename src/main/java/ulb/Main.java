@@ -140,6 +140,11 @@ public class Main {
 
         double updateTime = benchmarkRunner.runUpdateBenchmark(dao, dataset, systemName, datasetSize);
         results.add(new BenchmarkResult("UPDATE", systemName, datasetSize, updateTime));
+
+        triggerGc();
+
+        double deleteTime = benchmarkRunner.runDeleteBenchmark(dao, dataset, systemName, datasetSize);
+        results.add(new BenchmarkResult("DELETE", systemName, datasetSize, deleteTime));
     }
 
     private static void checkAndGenerateDatasets() {

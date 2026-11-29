@@ -4,6 +4,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 import java.util.function.Supplier;
+import java.util.LinkedHashSet;
+import java.util.Set;
 
 import ulb.dao.BenchmarkDao;
 import ulb.object_db_model.Player;
@@ -128,6 +130,16 @@ public class BenchmarkRunner {
         System.out.printf("--> Average %s time for %s (%d items) : %.2f ms%n", operation, systemName, datasetSize,
                 average);
         return average;
+    }
+
+    public double runDeleteBenchmark(BenchmarkDao dao, List<Player> dataset, String systemName, int datasetSize) {
+        Random random = new Random(12345L);
+        Set<Integer> picked = new LinkedHashSet<>();
+        while (picked.size() < RUNS_COUNT) {
+            picked.add(random.nextInt(dataset.size()));
+        }
+        List<String> targets = picked.stream().map(idx -> dataset.get(idx).getPlayername()).toList();
+        return runTimedBenchmark("DELETE", systemName, datasetSize, i -> dao.deletePlayer(targets.get(i - 1)));
     }
 
     @FunctionalInterface
