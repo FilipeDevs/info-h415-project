@@ -330,7 +330,73 @@ and ObjectBox}
 \begin{frame}{Conceptual schema and data models}
 \end{frame}
 
-\begin{frame}{Software architecture}
+\begin{frame}{Software architecture: Overview}
+\small
+    \textbf{Goal:} Guarantee a strictly fair and reproducible benchmark by decoupling data generation, execution orchestration, and persistence drivers.
+
+    \vspace{0.3em}
+    \begin{center}
+    \begin{tikzpicture}[
+            font=\scriptsize,
+            tier/.style={draw, rounded corners, align=center, minimum height=0.85cm,
+            minimum width=2.8cm, inner sep=4pt, fill=blue_hl_bg_1!45},
+            driver/.style={draw, rounded corners, align=center, minimum height=0.55cm,
+            minimum width=2.2cm, inner sep=3pt, fill=gray!15},
+            arr/.style={-{Stealth[length=1.6mm]}, thick, blue_hl_bg_2}
+        ]
+        \providecolor{blue_hl_bg_1}{RGB}{205, 220, 240}
+        \providecolor{blue_hl_bg_2}{RGB}{30, 100, 200}
+
+        \node[tier] (gen) at (0, 0) {
+            \textbf{Data Generation}\\
+            \texttt{DatasetGenerator}\\
+            {\tiny CSV $\rightarrow$ JSON graphs}
+        };
+
+        \node[tier] (run) at (0, -1.8) {
+            \textbf{Benchmark Engine}\\
+            \texttt{BenchmarkRunner}\\
+            {\tiny Warm-up, Tx \& Timing}
+        };
+
+        \node[tier] (dao) at (0, -3.6) {
+            \textbf{DAO Interface}\\
+            \texttt{BenchmarkDao}\\
+            {\tiny 10 standardized methods}
+        };
+
+        \node[driver] (odb) at (0, -5.2) {
+            \texttt{ObjectDbDao}
+        };
+        \node[driver] (pg) at (-2.5, -5.2) {
+            \texttt{PostgresDao}
+        };
+        \node[driver] (obx) at (2.5, -5.2) {
+            \texttt{ObjectBoxDao}
+        };
+
+        \draw[arr] (gen) -- (run);
+        \draw[arr] (run) -- (dao);
+
+        \draw[arr] (dao.south) -- (pg.north);
+        \draw[arr] (dao.south) -- (odb.north);
+        \draw[arr] (dao.south) -- (obx.north);
+    \end{tikzpicture}
+\end{center}
+\end{frame}
+
+\begin{frame}{Software architecture: DAO Abstraction}
+\begin{block}{Decoupled Data Access Layer}
+        \begin{itemize}
+            \item \textbf{DAO Isolation:} \texttt{BenchmarkRunner} is decoupled from specific DAO implementations.
+            \item \textbf{Abstract Contract:} Relies exclusively on \texttt{BenchmarkDao} to centralize required operations.
+            \item \textbf{Method Categories:}
+            \begin{itemize}
+                \item \textbf{Lifecycle Management:} \texttt{init()}, \texttt{clearDatabase()}, \texttt{close()}.
+                \item \textbf{Benchmark Execution:} Core database query methods.
+            \end{itemize}
+        \end{itemize}
+    \end{block}
 \end{frame}
 
 \begin{frame}{Dataset generation}
