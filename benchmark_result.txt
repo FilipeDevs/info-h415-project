@@ -2,390 +2,850 @@
    BENCHMARK OODBMS vs RDBMS : Pokemon Project   
 =================================================
 
+>>> Datasets not found. Automatic generation in progress...
+
+CSV loading successful: 800 Pokemons and 920 Items.
+Generating 1000 players...
+Dataset of 1000 players created successfully in 138,62 ms (0,14 s)!
+Generating 10000 players...
+Dataset of 10000 players created successfully in 857,86 ms (0,86 s)!
+Generating 100000 players...
+Dataset of 100000 players created successfully in 8364,86 ms (8,36 s)!
+Generating 1000000 players...
+Dataset of 1000000 players created successfully in 89115,78 ms (89,12 s)!
+
+>>> Generation completed. Starting benchmarks...
+
 
 ==========================================
-Start of the insertion benchmark for [PostgreSQL] with 1000 players
+Start of the insertion benchmark for [PostgreSQL] with 1 000 players
 ==========================================
-Run 1 (WARM-UP - Ignored) : 525,76 ms
-Run 2 : 498,74 ms
-Run 3 : 491,34 ms
-Run 4 : 517,97 ms
-Run 5 : 512,96 ms
-Run 6 : 505,14 ms
---> Average insertion time for PostgreSQL (1000 items) : 505,23 ms
+Run 1 (WARM-UP - Ignored) : 480,74 ms
+Run 2 : 471,80 ms
+Run 3 : 448,38 ms
+Run 4 : 452,62 ms
+Run 5 : 438,12 ms
+Run 6 : 460,28 ms
+--> Average insertion time for PostgreSQL (1000 items) : 454,24 ms
 
 ==========================================
-Start of the GET benchmark for [PostgreSQL] with 1000 players
+Start of the GET benchmark for [PostgreSQL] with 1 000 players
 ==========================================
-Run 1 (WARM-UP - Ignored) : 6,18 ms
-Run 2 : 1,60 ms
-Run 3 : 1,59 ms
-Run 4 : 1,45 ms
-Run 5 : 1,36 ms
-Run 6 : 1,31 ms
---> Average GET time for PostgreSQL (1000 items) : 1,46 ms
+Run 1 (WARM-UP - Ignored) : 5,96 ms
+Run 2 : 1,63 ms
+Run 3 : 1,49 ms
+Run 4 : 1,52 ms
+Run 5 : 1,53 ms
+Run 6 : 2,48 ms
+--> Average GET time for PostgreSQL (1000 items) : 1,73 ms
 
 ==========================================
-Start of the UPDATE benchmark for [PostgreSQL] with 1000 players
+Start of the SEARCH_LEG benchmark for [PostgreSQL] with 1 000 players
 ==========================================
-Run 1 (WARM-UP - Ignored) : 2,86 ms
-Run 2 : 1,75 ms
-Run 3 : 1,76 ms
-Run 4 : 1,72 ms
-Run 5 : 1,83 ms
-Run 6 : 1,65 ms
---> Average UPDATE time for PostgreSQL (1000 items) : 1,74 ms
+Run 1 (WARM-UP - Ignored) : 3,45 ms
+Run 2 : 1,81 ms
+Run 3 : 1,67 ms
+Run 4 : 1,81 ms
+Run 5 : 1,88 ms
+Run 6 : 1,66 ms
+--> Average SEARCH_LEG time for PostgreSQL (1000 items) : 1,77 ms
+--> SEARCH_LEG results per run for PostgreSQL : [709, 709, 709, 709, 710, 710]
+
+==========================================
+Start of the SEARCH_ACT benchmark for [PostgreSQL] with 1 000 players
+==========================================
+Run 1 (WARM-UP - Ignored) : 2,66 ms
+Run 2 : 2,09 ms
+Run 3 : 2,05 ms
+Run 4 : 1,89 ms
+Run 5 : 2,05 ms
+Run 6 : 2,32 ms
+--> Average SEARCH_ACT time for PostgreSQL (1000 items) : 2,08 ms
+--> SEARCH_ACT results per run for PostgreSQL : [50, 50, 50, 50, 50, 50]
+
+==========================================
+Start of the UPDATE benchmark for [PostgreSQL] with 1 000 players
+==========================================
+Run 1 (WARM-UP - Ignored) : 4,12 ms
+Run 2 : 1,84 ms
+Run 3 : 1,77 ms
+Run 4 : 1,81 ms
+Run 5 : 1,76 ms
+Run 6 : 1,75 ms
+--> Average UPDATE time for PostgreSQL (1000 items) : 1,79 ms
+
+==========================================
+Start of the DELETE benchmark for [PostgreSQL] with 1 000 players
+==========================================
+Run 1 (WARM-UP - Ignored) : 6,11 ms
+Run 2 : 5,03 ms
+Run 3 : 4,99 ms
+Run 4 : 4,36 ms
+Run 5 : 4,37 ms
+Run 6 : 4,50 ms
+--> Average DELETE time for PostgreSQL (1000 items) : 4,65 ms
 WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
 WARNING: sun.misc.Unsafe::allocateMemory has been called by com.objectdb.o.OSH (file:/C:/Users/ethan/.m2/repository/com/objectdb/objectdb/2.8.9/objectdb-2.8.9.jar)
 WARNING: Please consider reporting this to the maintainers of class com.objectdb.o.OSH
 WARNING: sun.misc.Unsafe::allocateMemory will be removed in a future release
 
 ==========================================
-Start of the insertion benchmark for [ObjectDB] with 1000 players
+Start of the insertion benchmark for [ObjectDB] with 1 000 players
 ==========================================
-Run 1 (WARM-UP - Ignored) : 111,93 ms
-Run 2 : 54,24 ms
-Run 3 : 44,43 ms
-Run 4 : 43,54 ms
-Run 5 : 52,34 ms
-Run 6 : 40,35 ms
---> Average insertion time for ObjectDB (1000 items) : 46,98 ms
+Run 1 (WARM-UP - Ignored) : 116,76 ms
+Run 2 : 55,33 ms
+Run 3 : 47,19 ms
+Run 4 : 49,28 ms
+Run 5 : 40,63 ms
+Run 6 : 45,08 ms
+--> Average insertion time for ObjectDB (1000 items) : 47,50 ms
 
 ==========================================
-Start of the GET benchmark for [ObjectDB] with 1000 players
+Start of the GET benchmark for [ObjectDB] with 1 000 players
 ==========================================
-Run 1 (WARM-UP - Ignored) : 3,93 ms
-Run 2 : 0,70 ms
-Run 3 : 0,79 ms
-Run 4 : 0,83 ms
-Run 5 : 0,41 ms
-Run 6 : 0,27 ms
---> Average GET time for ObjectDB (1000 items) : 0,60 ms
+Run 1 (WARM-UP - Ignored) : 3,97 ms
+Run 2 : 0,83 ms
+Run 3 : 0,75 ms
+Run 4 : 0,85 ms
+Run 5 : 0,46 ms
+Run 6 : 0,34 ms
+--> Average GET time for ObjectDB (1000 items) : 0,65 ms
 
 ==========================================
-Start of the UPDATE benchmark for [ObjectDB] with 1000 players
+Start of the SEARCH_LEG benchmark for [ObjectDB] with 1 000 players
 ==========================================
-Run 1 (WARM-UP - Ignored) : 1,87 ms
-Run 2 : 0,36 ms
-Run 3 : 0,28 ms
-Run 4 : 0,29 ms
-Run 5 : 0,48 ms
-Run 6 : 0,25 ms
---> Average UPDATE time for ObjectDB (1000 items) : 0,33 ms
+Run 1 (WARM-UP - Ignored) : 34,48 ms
+Run 2 : 6,90 ms
+Run 3 : 5,28 ms
+Run 4 : 4,42 ms
+Run 5 : 5,93 ms
+Run 6 : 3,98 ms
+--> Average SEARCH_LEG time for ObjectDB (1000 items) : 5,30 ms
+--> SEARCH_LEG results per run for ObjectDB : [709, 709, 709, 709, 710, 710]
 
 ==========================================
-Start of the insertion benchmark for [ObjectBox] with 1000 players
+Start of the SEARCH_ACT benchmark for [ObjectDB] with 1 000 players
 ==========================================
-Run 1 (WARM-UP - Ignored) : 272,38 ms
-Run 2 : 225,52 ms
-Run 3 : 64,40 ms
-Run 4 : 66,43 ms
-Run 5 : 60,04 ms
-Run 6 : 59,29 ms
---> Average insertion time for ObjectBox (1000 items) : 95,14 ms
+Run 1 (WARM-UP - Ignored) : 4,02 ms
+Run 2 : 1,79 ms
+Run 3 : 2,35 ms
+Run 4 : 1,59 ms
+Run 5 : 1,32 ms
+Run 6 : 0,92 ms
+--> Average SEARCH_ACT time for ObjectDB (1000 items) : 1,60 ms
+--> SEARCH_ACT results per run for ObjectDB : [50, 50, 50, 50, 50, 50]
 
 ==========================================
-Start of the GET benchmark for [ObjectBox] with 1000 players
+Start of the UPDATE benchmark for [ObjectDB] with 1 000 players
 ==========================================
-Run 1 (WARM-UP - Ignored) : 3,77 ms
-Run 2 : 0,17 ms
-Run 3 : 0,32 ms
-Run 4 : 0,20 ms
-Run 5 : 0,17 ms
-Run 6 : 0,17 ms
---> Average GET time for ObjectBox (1000 items) : 0,21 ms
+Run 1 (WARM-UP - Ignored) : 2,00 ms
+Run 2 : 0,74 ms
+Run 3 : 0,44 ms
+Run 4 : 0,49 ms
+Run 5 : 0,43 ms
+Run 6 : 0,34 ms
+--> Average UPDATE time for ObjectDB (1000 items) : 0,49 ms
 
 ==========================================
-Start of the UPDATE benchmark for [ObjectBox] with 1000 players
+Start of the DELETE benchmark for [ObjectDB] with 1 000 players
 ==========================================
-Run 1 (WARM-UP - Ignored) : 1,35 ms
-Run 2 : 0,29 ms
-Run 3 : 0,29 ms
-Run 4 : 0,27 ms
-Run 5 : 0,25 ms
-Run 6 : 0,23 ms
---> Average UPDATE time for ObjectBox (1000 items) : 0,27 ms
+Run 1 (WARM-UP - Ignored) : 1,94 ms
+Run 2 : 0,56 ms
+Run 3 : 1,10 ms
+Run 4 : 0,60 ms
+Run 5 : 0,46 ms
+Run 6 : 0,60 ms
+--> Average DELETE time for ObjectDB (1000 items) : 0,66 ms
 
 ==========================================
-Start of the insertion benchmark for [PostgreSQL] with 10000 players
+Start of the insertion benchmark for [ObjectBox] with 1 000 players
 ==========================================
-Run 1 (WARM-UP - Ignored) : 5556,73 ms
-Run 2 : 5955,80 ms
-Run 3 : 5527,35 ms
-Run 4 : 6078,77 ms
-Run 5 : 5856,32 ms
-Run 6 : 5748,81 ms
---> Average insertion time for PostgreSQL (10000 items) : 5833,41 ms
+Run 1 (WARM-UP - Ignored) : 254,12 ms
+Run 2 : 253,50 ms
+Run 3 : 250,61 ms
+Run 4 : 1432,00 ms
+Run 5 : 284,09 ms
+Run 6 : 254,35 ms
+--> Average insertion time for ObjectBox (1000 items) : 494,91 ms
 
 ==========================================
-Start of the GET benchmark for [PostgreSQL] with 10000 players
+Start of the GET benchmark for [ObjectBox] with 1 000 players
 ==========================================
-Run 1 (WARM-UP - Ignored) : 2,81 ms
-Run 2 : 1,68 ms
-Run 3 : 1,55 ms
-Run 4 : 1,53 ms
-Run 5 : 1,45 ms
-Run 6 : 1,37 ms
---> Average GET time for PostgreSQL (10000 items) : 1,52 ms
-
-==========================================
-Start of the UPDATE benchmark for [PostgreSQL] with 10000 players
-==========================================
-Run 1 (WARM-UP - Ignored) : 3,18 ms
-Run 2 : 2,25 ms
-Run 3 : 2,05 ms
-Run 4 : 2,15 ms
-Run 5 : 2,21 ms
-Run 6 : 1,90 ms
---> Average UPDATE time for PostgreSQL (10000 items) : 2,11 ms
-
-==========================================
-Start of the insertion benchmark for [ObjectDB] with 10000 players
-==========================================
-Run 1 (WARM-UP - Ignored) : 605,60 ms
-Run 2 : 515,48 ms
-Run 3 : 496,59 ms
-Run 4 : 526,16 ms
-Run 5 : 515,30 ms
-Run 6 : 360,22 ms
---> Average insertion time for ObjectDB (10000 items) : 482,75 ms
-
-==========================================
-Start of the GET benchmark for [ObjectDB] with 10000 players
-==========================================
-Run 1 (WARM-UP - Ignored) : 1,51 ms
-Run 2 : 0,55 ms
-Run 3 : 0,28 ms
-Run 4 : 0,23 ms
+Run 1 (WARM-UP - Ignored) : 4,58 ms
+Run 2 : 0,40 ms
+Run 3 : 0,23 ms
+Run 4 : 0,17 ms
 Run 5 : 0,18 ms
-Run 6 : 0,19 ms
---> Average GET time for ObjectDB (10000 items) : 0,29 ms
+Run 6 : 0,20 ms
+--> Average GET time for ObjectBox (1000 items) : 0,24 ms
 
 ==========================================
-Start of the UPDATE benchmark for [ObjectDB] with 10000 players
+Start of the SEARCH_LEG benchmark for [ObjectBox] with 1 000 players
 ==========================================
-Run 1 (WARM-UP - Ignored) : 1,08 ms
-Run 2 : 0,28 ms
-Run 3 : 0,28 ms
-Run 4 : 0,19 ms
-Run 5 : 0,19 ms
-Run 6 : 0,21 ms
---> Average UPDATE time for ObjectDB (10000 items) : 0,23 ms
+Run 1 (WARM-UP - Ignored) : 78,37 ms
+Run 2 : 1,22 ms
+Run 3 : 1,33 ms
+Run 4 : 1,03 ms
+Run 5 : 1,03 ms
+Run 6 : 0,97 ms
+--> Average SEARCH_LEG time for ObjectBox (1000 items) : 1,12 ms
+--> SEARCH_LEG results per run for ObjectBox : [709, 709, 709, 709, 710, 710]
 
 ==========================================
-Start of the insertion benchmark for [ObjectBox] with 10000 players
+Start of the SEARCH_ACT benchmark for [ObjectBox] with 1 000 players
 ==========================================
-Run 1 (WARM-UP - Ignored) : 2574,14 ms
-Run 2 : 2869,86 ms
-Run 3 : 985,72 ms
-Run 4 : 639,87 ms
-Run 5 : 635,62 ms
-Run 6 : 624,68 ms
---> Average insertion time for ObjectBox (10000 items) : 1151,15 ms
+Run 1 (WARM-UP - Ignored) : 1,19 ms
+Run 2 : 0,71 ms
+Run 3 : 0,77 ms
+Run 4 : 0,66 ms
+Run 5 : 0,68 ms
+Run 6 : 0,66 ms
+--> Average SEARCH_ACT time for ObjectBox (1000 items) : 0,69 ms
+--> SEARCH_ACT results per run for ObjectBox : [50, 50, 50, 50, 50, 50]
 
 ==========================================
-Start of the GET benchmark for [ObjectBox] with 10000 players
+Start of the UPDATE benchmark for [ObjectBox] with 1 000 players
 ==========================================
-Run 1 (WARM-UP - Ignored) : 0,37 ms
-Run 2 : 0,15 ms
-Run 3 : 0,11 ms
-Run 4 : 0,13 ms
-Run 5 : 0,08 ms
-Run 6 : 0,11 ms
---> Average GET time for ObjectBox (10000 items) : 0,12 ms
+Run 1 (WARM-UP - Ignored) : 5,01 ms
+Run 2 : 0,64 ms
+Run 3 : 0,40 ms
+Run 4 : 0,46 ms
+Run 5 : 0,32 ms
+Run 6 : 0,27 ms
+--> Average UPDATE time for ObjectBox (1000 items) : 0,42 ms
 
 ==========================================
-Start of the UPDATE benchmark for [ObjectBox] with 10000 players
+Start of the DELETE benchmark for [ObjectBox] with 1 000 players
 ==========================================
-Run 1 (WARM-UP - Ignored) : 0,86 ms
-Run 2 : 0,32 ms
-Run 3 : 0,29 ms
+Run 1 (WARM-UP - Ignored) : 5,99 ms
+Run 2 : 2,38 ms
+Run 3 : 0,94 ms
+Run 4 : 0,70 ms
+Run 5 : 0,61 ms
+Run 6 : 0,74 ms
+--> Average DELETE time for ObjectBox (1000 items) : 1,07 ms
+
+==========================================
+Start of the insertion benchmark for [PostgreSQL] with 10 000 players
+==========================================
+Run 1 (WARM-UP - Ignored) : 5969,68 ms
+Run 2 : 8330,48 ms
+Run 3 : 8761,56 ms
+Run 4 : 5897,82 ms
+Run 5 : 5523,53 ms
+Run 6 : 5429,90 ms
+--> Average insertion time for PostgreSQL (10000 items) : 6788,66 ms
+
+==========================================
+Start of the GET benchmark for [PostgreSQL] with 10 000 players
+==========================================
+Run 1 (WARM-UP - Ignored) : 2,11 ms
+Run 2 : 1,74 ms
+Run 3 : 1,47 ms
+Run 4 : 1,44 ms
+Run 5 : 1,41 ms
+Run 6 : 1,21 ms
+--> Average GET time for PostgreSQL (10000 items) : 1,45 ms
+
+==========================================
+Start of the SEARCH_LEG benchmark for [PostgreSQL] with 10 000 players
+==========================================
+Run 1 (WARM-UP - Ignored) : 12,26 ms
+Run 2 : 8,77 ms
+Run 3 : 9,08 ms
+Run 4 : 9,81 ms
+Run 5 : 9,83 ms
+Run 6 : 9,04 ms
+--> Average SEARCH_LEG time for PostgreSQL (10000 items) : 9,31 ms
+--> SEARCH_LEG results per run for PostgreSQL : [7101, 7100, 7100, 7100, 7101, 7100]
+
+==========================================
+Start of the SEARCH_ACT benchmark for [PostgreSQL] with 10 000 players
+==========================================
+Run 1 (WARM-UP - Ignored) : 14,30 ms
+Run 2 : 13,11 ms
+Run 3 : 13,25 ms
+Run 4 : 12,79 ms
+Run 5 : 13,25 ms
+Run 6 : 13,54 ms
+--> Average SEARCH_ACT time for PostgreSQL (10000 items) : 13,19 ms
+--> SEARCH_ACT results per run for PostgreSQL : [526, 526, 526, 526, 526, 526]
+
+==========================================
+Start of the UPDATE benchmark for [PostgreSQL] with 10 000 players
+==========================================
+Run 1 (WARM-UP - Ignored) : 3,99 ms
+Run 2 : 13,61 ms
+Run 3 : 4,91 ms
+Run 4 : 3,12 ms
+Run 5 : 4,87 ms
+Run 6 : 3,21 ms
+--> Average UPDATE time for PostgreSQL (10000 items) : 5,94 ms
+
+==========================================
+Start of the DELETE benchmark for [PostgreSQL] with 10 000 players
+==========================================
+Run 1 (WARM-UP - Ignored) : 274,84 ms
+Run 2 : 69,57 ms
+Run 3 : 4,73 ms
+Run 4 : 5,82 ms
+Run 5 : 4,57 ms
+Run 6 : 4,19 ms
+--> Average DELETE time for PostgreSQL (10000 items) : 17,77 ms
+
+==========================================
+Start of the insertion benchmark for [ObjectDB] with 10 000 players
+==========================================
+Run 1 (WARM-UP - Ignored) : 524,25 ms
+Run 2 : 409,15 ms
+Run 3 : 407,94 ms
+Run 4 : 396,00 ms
+Run 5 : 401,06 ms
+Run 6 : 399,23 ms
+--> Average insertion time for ObjectDB (10000 items) : 402,68 ms
+
+==========================================
+Start of the GET benchmark for [ObjectDB] with 10 000 players
+==========================================
+Run 1 (WARM-UP - Ignored) : 1,50 ms
+Run 2 : 0,78 ms
+Run 3 : 0,48 ms
+Run 4 : 0,47 ms
+Run 5 : 0,32 ms
+Run 6 : 0,50 ms
+--> Average GET time for ObjectDB (10000 items) : 0,51 ms
+
+==========================================
+Start of the SEARCH_LEG benchmark for [ObjectDB] with 10 000 players
+==========================================
+Run 1 (WARM-UP - Ignored) : 91,80 ms
+Run 2 : 41,29 ms
+Run 3 : 36,96 ms
+Run 4 : 25,38 ms
+Run 5 : 27,06 ms
+Run 6 : 25,29 ms
+--> Average SEARCH_LEG time for ObjectDB (10000 items) : 31,20 ms
+--> SEARCH_LEG results per run for ObjectDB : [7101, 7100, 7100, 7100, 7101, 7100]
+
+==========================================
+Start of the SEARCH_ACT benchmark for [ObjectDB] with 10 000 players
+==========================================
+Run 1 (WARM-UP - Ignored) : 8,47 ms
+Run 2 : 6,94 ms
+Run 3 : 6,85 ms
+Run 4 : 6,82 ms
+Run 5 : 6,63 ms
+Run 6 : 6,60 ms
+--> Average SEARCH_ACT time for ObjectDB (10000 items) : 6,77 ms
+--> SEARCH_ACT results per run for ObjectDB : [526, 526, 526, 526, 526, 526]
+
+==========================================
+Start of the UPDATE benchmark for [ObjectDB] with 10 000 players
+==========================================
+Run 1 (WARM-UP - Ignored) : 1,32 ms
+Run 2 : 0,42 ms
+Run 3 : 0,37 ms
+Run 4 : 0,48 ms
+Run 5 : 0,26 ms
+Run 6 : 0,40 ms
+--> Average UPDATE time for ObjectDB (10000 items) : 0,38 ms
+
+==========================================
+Start of the DELETE benchmark for [ObjectDB] with 10 000 players
+==========================================
+Run 1 (WARM-UP - Ignored) : 0,97 ms
+Run 2 : 0,41 ms
+Run 3 : 0,60 ms
+Run 4 : 0,27 ms
+Run 5 : 0,27 ms
+Run 6 : 0,38 ms
+--> Average DELETE time for ObjectDB (10000 items) : 0,39 ms
+
+==========================================
+Start of the insertion benchmark for [ObjectBox] with 10 000 players
+==========================================
+Run 1 (WARM-UP - Ignored) : 2378,09 ms
+Run 2 : 2282,99 ms
+Run 3 : 2352,62 ms
+Run 4 : 2027,73 ms
+Run 5 : 2377,95 ms
+Run 6 : 2051,94 ms
+--> Average insertion time for ObjectBox (10000 items) : 2218,64 ms
+
+==========================================
+Start of the GET benchmark for [ObjectBox] with 10 000 players
+==========================================
+Run 1 (WARM-UP - Ignored) : 0,42 ms
+Run 2 : 0,16 ms
+Run 3 : 0,22 ms
+Run 4 : 0,15 ms
+Run 5 : 0,16 ms
+Run 6 : 0,15 ms
+--> Average GET time for ObjectBox (10000 items) : 0,17 ms
+
+==========================================
+Start of the SEARCH_LEG benchmark for [ObjectBox] with 10 000 players
+==========================================
+Run 1 (WARM-UP - Ignored) : 25,43 ms
+Run 2 : 13,41 ms
+Run 3 : 13,74 ms
+Run 4 : 13,74 ms
+Run 5 : 13,73 ms
+Run 6 : 14,41 ms
+--> Average SEARCH_LEG time for ObjectBox (10000 items) : 13,81 ms
+--> SEARCH_LEG results per run for ObjectBox : [7101, 7100, 7100, 7100, 7101, 7100]
+
+==========================================
+Start of the SEARCH_ACT benchmark for [ObjectBox] with 10 000 players
+==========================================
+Run 1 (WARM-UP - Ignored) : 9,48 ms
+Run 2 : 9,23 ms
+Run 3 : 9,04 ms
+Run 4 : 9,06 ms
+Run 5 : 8,77 ms
+Run 6 : 8,87 ms
+--> Average SEARCH_ACT time for ObjectBox (10000 items) : 9,00 ms
+--> SEARCH_ACT results per run for ObjectBox : [526, 526, 526, 526, 526, 526]
+
+==========================================
+Start of the UPDATE benchmark for [ObjectBox] with 10 000 players
+==========================================
+Run 1 (WARM-UP - Ignored) : 1,70 ms
+Run 2 : 1,00 ms
+Run 3 : 0,32 ms
+Run 4 : 0,45 ms
+Run 5 : 0,34 ms
+Run 6 : 0,48 ms
+--> Average UPDATE time for ObjectBox (10000 items) : 0,52 ms
+
+==========================================
+Start of the DELETE benchmark for [ObjectBox] with 10 000 players
+==========================================
+Run 1 (WARM-UP - Ignored) : 3,17 ms
+Run 2 : 3,18 ms
+Run 3 : 0,95 ms
+Run 4 : 0,73 ms
+Run 5 : 0,57 ms
+Run 6 : 0,63 ms
+--> Average DELETE time for ObjectBox (10000 items) : 1,21 ms
+
+==========================================
+Start of the insertion benchmark for [PostgreSQL] with 100 000 players
+==========================================
+Run 1 (WARM-UP - Ignored) : 77240,24 ms
+Run 2 : 60398,05 ms
+Run 3 : 54651,03 ms
+Run 4 : 53421,51 ms
+Run 5 : 53085,66 ms
+Run 6 : 53298,11 ms
+--> Average insertion time for PostgreSQL (100000 items) : 54970,87 ms
+
+==========================================
+Start of the GET benchmark for [PostgreSQL] with 100 000 players
+==========================================
+Run 1 (WARM-UP - Ignored) : 2,02 ms
+Run 2 : 1,65 ms
+Run 3 : 1,47 ms
+Run 4 : 1,79 ms
+Run 5 : 1,44 ms
+Run 6 : 1,26 ms
+--> Average GET time for PostgreSQL (100000 items) : 1,52 ms
+
+==========================================
+Start of the SEARCH_LEG benchmark for [PostgreSQL] with 100 000 players
+==========================================
+Run 1 (WARM-UP - Ignored) : 103,03 ms
+Run 2 : 52,73 ms
+Run 3 : 55,58 ms
+Run 4 : 52,05 ms
+Run 5 : 50,36 ms
+Run 6 : 52,63 ms
+--> Average SEARCH_LEG time for PostgreSQL (100000 items) : 52,67 ms
+--> SEARCH_LEG results per run for PostgreSQL : [71775, 71774, 71774, 71774, 71774, 71774]
+
+==========================================
+Start of the SEARCH_ACT benchmark for [PostgreSQL] with 100 000 players
+==========================================
+Run 1 (WARM-UP - Ignored) : 37,95 ms
+Run 2 : 38,15 ms
+Run 3 : 36,73 ms
+Run 4 : 37,29 ms
+Run 5 : 36,46 ms
+Run 6 : 36,31 ms
+--> Average SEARCH_ACT time for PostgreSQL (100000 items) : 36,99 ms
+--> SEARCH_ACT results per run for PostgreSQL : [5099, 5099, 5099, 5098, 5099, 5099]
+
+==========================================
+Start of the UPDATE benchmark for [PostgreSQL] with 100 000 players
+==========================================
+Run 1 (WARM-UP - Ignored) : 3,44 ms
+Run 2 : 1,86 ms
+Run 3 : 1,76 ms
+Run 4 : 1,73 ms
+Run 5 : 1,79 ms
+Run 6 : 1,71 ms
+--> Average UPDATE time for PostgreSQL (100000 items) : 1,77 ms
+
+==========================================
+Start of the DELETE benchmark for [PostgreSQL] with 100 000 players
+==========================================
+Run 1 (WARM-UP - Ignored) : 4,93 ms
+Run 2 : 4,27 ms
+Run 3 : 4,04 ms
+Run 4 : 4,25 ms
+Run 5 : 4,20 ms
+Run 6 : 4,22 ms
+--> Average DELETE time for PostgreSQL (100000 items) : 4,19 ms
+
+==========================================
+Start of the insertion benchmark for [ObjectDB] with 100 000 players
+==========================================
+Run 1 (WARM-UP - Ignored) : 3837,61 ms
+Run 2 : 3664,36 ms
+Run 3 : 3626,17 ms
+Run 4 : 3596,22 ms
+Run 5 : 3650,49 ms
+Run 6 : 3590,26 ms
+--> Average insertion time for ObjectDB (100000 items) : 3625,50 ms
+
+==========================================
+Start of the GET benchmark for [ObjectDB] with 100 000 players
+==========================================
+Run 1 (WARM-UP - Ignored) : 1,40 ms
+Run 2 : 0,56 ms
+Run 3 : 0,84 ms
+Run 4 : 0,60 ms
+Run 5 : 0,74 ms
+Run 6 : 0,74 ms
+--> Average GET time for ObjectDB (100000 items) : 0,70 ms
+
+==========================================
+Start of the SEARCH_LEG benchmark for [ObjectDB] with 100 000 players
+==========================================
+Run 1 (WARM-UP - Ignored) : 522,00 ms
+Run 2 : 268,59 ms
+Run 3 : 256,01 ms
+Run 4 : 272,08 ms
+Run 5 : 252,44 ms
+Run 6 : 257,56 ms
+--> Average SEARCH_LEG time for ObjectDB (100000 items) : 261,33 ms
+--> SEARCH_LEG results per run for ObjectDB : [71775, 71774, 71774, 71774, 71774, 71774]
+
+==========================================
+Start of the SEARCH_ACT benchmark for [ObjectDB] with 100 000 players
+==========================================
+Run 1 (WARM-UP - Ignored) : 76,43 ms
+Run 2 : 74,05 ms
+Run 3 : 73,49 ms
+Run 4 : 73,57 ms
+Run 5 : 74,08 ms
+Run 6 : 74,65 ms
+--> Average SEARCH_ACT time for ObjectDB (100000 items) : 73,97 ms
+--> SEARCH_ACT results per run for ObjectDB : [5099, 5099, 5099, 5098, 5099, 5099]
+
+==========================================
+Start of the UPDATE benchmark for [ObjectDB] with 100 000 players
+==========================================
+Run 1 (WARM-UP - Ignored) : 1,18 ms
+Run 2 : 6,13 ms
+Run 3 : 0,43 ms
 Run 4 : 0,32 ms
 Run 5 : 0,26 ms
-Run 6 : 0,28 ms
---> Average UPDATE time for ObjectBox (10000 items) : 0,29 ms
-
-==========================================
-Start of the insertion benchmark for [PostgreSQL] with 100000 players
-==========================================
-Run 1 (WARM-UP - Ignored) : 60757,39 ms
-Run 2 : 60425,46 ms
-Run 3 : 61074,19 ms
-Run 4 : 61719,31 ms
-Run 5 : 60794,87 ms
-Run 6 : 61486,65 ms
---> Average insertion time for PostgreSQL (100000 items) : 61100,10 ms
-
-==========================================
-Start of the GET benchmark for [PostgreSQL] with 100000 players
-==========================================
-Run 1 (WARM-UP - Ignored) : 2,61 ms
-Run 2 : 1,78 ms
-Run 3 : 1,97 ms
-Run 4 : 1,81 ms
-Run 5 : 1,72 ms
-Run 6 : 1,37 ms
---> Average GET time for PostgreSQL (100000 items) : 1,73 ms
-
-==========================================
-Start of the UPDATE benchmark for [PostgreSQL] with 100000 players
-==========================================
-Run 1 (WARM-UP - Ignored) : 2,77 ms
-Run 2 : 1,83 ms
-Run 3 : 1,91 ms
-Run 4 : 1,84 ms
-Run 5 : 1,71 ms
-Run 6 : 1,78 ms
---> Average UPDATE time for PostgreSQL (100000 items) : 1,81 ms
-
-==========================================
-Start of the insertion benchmark for [ObjectDB] with 100000 players
-==========================================
-Run 1 (WARM-UP - Ignored) : 4072,53 ms
-Run 2 : 3772,74 ms
-Run 3 : 3571,65 ms
-Run 4 : 3592,68 ms
-Run 5 : 3584,87 ms
-Run 6 : 3693,83 ms
---> Average insertion time for ObjectDB (100000 items) : 3643,15 ms
-
-==========================================
-Start of the GET benchmark for [ObjectDB] with 100000 players
-==========================================
-Run 1 (WARM-UP - Ignored) : 1,33 ms
-Run 2 : 1,28 ms
-Run 3 : 0,72 ms
-Run 4 : 0,69 ms
-Run 5 : 0,90 ms
-Run 6 : 0,62 ms
---> Average GET time for ObjectDB (100000 items) : 0,84 ms
-
-==========================================
-Start of the UPDATE benchmark for [ObjectDB] with 100000 players
-==========================================
-Run 1 (WARM-UP - Ignored) : 1,12 ms
-Run 2 : 0,36 ms
-Run 3 : 0,29 ms
-Run 4 : 0,36 ms
-Run 5 : 0,36 ms
 Run 6 : 0,21 ms
---> Average UPDATE time for ObjectDB (100000 items) : 0,31 ms
+--> Average UPDATE time for ObjectDB (100000 items) : 1,47 ms
 
 ==========================================
-Start of the insertion benchmark for [ObjectBox] with 100000 players
+Start of the DELETE benchmark for [ObjectDB] with 100 000 players
 ==========================================
-Run 1 (WARM-UP - Ignored) : 21378,53 ms
-Run 2 : 24028,50 ms
-Run 3 : 6525,85 ms
-Run 4 : 6472,68 ms
-Run 5 : 7605,66 ms
-Run 6 : 6285,73 ms
---> Average insertion time for ObjectBox (100000 items) : 10183,68 ms
+Run 1 (WARM-UP - Ignored) : 1,04 ms
+Run 2 : 0,34 ms
+Run 3 : 0,32 ms
+Run 4 : 0,95 ms
+Run 5 : 0,46 ms
+Run 6 : 0,37 ms
+--> Average DELETE time for ObjectDB (100000 items) : 0,49 ms
 
 ==========================================
-Start of the GET benchmark for [ObjectBox] with 100000 players
+Start of the insertion benchmark for [ObjectBox] with 100 000 players
 ==========================================
-Run 1 (WARM-UP - Ignored) : 0,37 ms
-Run 2 : 0,14 ms
-Run 3 : 0,20 ms
-Run 4 : 0,18 ms
-Run 5 : 0,27 ms
-Run 6 : 0,24 ms
---> Average GET time for ObjectBox (100000 items) : 0,21 ms
+Run 1 (WARM-UP - Ignored) : 19929,24 ms
+Run 2 : 18749,62 ms
+Run 3 : 19790,25 ms
+Run 4 : 19676,79 ms
+Run 5 : 22454,52 ms
+Run 6 : 18870,30 ms
+--> Average insertion time for ObjectBox (100000 items) : 19908,30 ms
 
 ==========================================
-Start of the UPDATE benchmark for [ObjectBox] with 100000 players
+Start of the GET benchmark for [ObjectBox] with 100 000 players
 ==========================================
-Run 1 (WARM-UP - Ignored) : 0,84 ms
-Run 2 : 0,48 ms
-Run 3 : 0,37 ms
-Run 4 : 0,46 ms
-Run 5 : 0,34 ms
-Run 6 : 0,41 ms
---> Average UPDATE time for ObjectBox (100000 items) : 0,41 ms
+Run 1 (WARM-UP - Ignored) : 1,03 ms
+Run 2 : 0,55 ms
+Run 3 : 0,25 ms
+Run 4 : 0,28 ms
+Run 5 : 0,24 ms
+Run 6 : 0,89 ms
+--> Average GET time for ObjectBox (100000 items) : 0,44 ms
 
 ==========================================
-Start of the insertion benchmark for [PostgreSQL] with 1000000 players
+Start of the SEARCH_LEG benchmark for [ObjectBox] with 100 000 players
 ==========================================
-Run 1 (WARM-UP - Ignored) : 677133,55 ms
-Run 2 : 682626,79 ms
-Run 3 : 682623,66 ms
-Run 4 : 668193,00 ms
-Run 5 : 675750,05 ms
-Run 6 : 664007,00 ms
---> Average insertion time for PostgreSQL (1000000 items) : 674640,10 ms
+Run 1 (WARM-UP - Ignored) : 288,65 ms
+Run 2 : 140,48 ms
+Run 3 : 141,95 ms
+Run 4 : 143,58 ms
+Run 5 : 141,61 ms
+Run 6 : 140,52 ms
+--> Average SEARCH_LEG time for ObjectBox (100000 items) : 141,63 ms
+--> SEARCH_LEG results per run for ObjectBox : [71775, 71774, 71774, 71774, 71774, 71774]
 
 ==========================================
-Start of the GET benchmark for [PostgreSQL] with 1000000 players
+Start of the SEARCH_ACT benchmark for [ObjectBox] with 100 000 players
 ==========================================
-Run 1 (WARM-UP - Ignored) : 4,47 ms
-Run 2 : 1,82 ms
-Run 3 : 1,71 ms
-Run 4 : 1,79 ms
-Run 5 : 1,74 ms
-Run 6 : 1,66 ms
---> Average GET time for PostgreSQL (1000000 items) : 1,74 ms
+Run 1 (WARM-UP - Ignored) : 98,71 ms
+Run 2 : 97,80 ms
+Run 3 : 96,08 ms
+Run 4 : 96,85 ms
+Run 5 : 98,43 ms
+Run 6 : 97,66 ms
+--> Average SEARCH_ACT time for ObjectBox (100000 items) : 97,37 ms
+--> SEARCH_ACT results per run for ObjectBox : [5099, 5099, 5099, 5098, 5099, 5099]
 
 ==========================================
-Start of the UPDATE benchmark for [PostgreSQL] with 1000000 players
+Start of the UPDATE benchmark for [ObjectBox] with 100 000 players
 ==========================================
-Run 1 (WARM-UP - Ignored) : 4,07 ms
-Run 2 : 2,01 ms
-Run 3 : 1,84 ms
-Run 4 : 1,75 ms
+Run 1 (WARM-UP - Ignored) : 1,07 ms
+Run 2 : 0,94 ms
+Run 3 : 0,35 ms
+Run 4 : 0,23 ms
+Run 5 : 0,23 ms
+Run 6 : 0,39 ms
+--> Average UPDATE time for ObjectBox (100000 items) : 0,43 ms
+
+==========================================
+Start of the DELETE benchmark for [ObjectBox] with 100 000 players
+==========================================
+Run 1 (WARM-UP - Ignored) : 3,39 ms
+Run 2 : 3,30 ms
+Run 3 : 0,81 ms
+Run 4 : 0,86 ms
+Run 5 : 1,06 ms
+Run 6 : 0,99 ms
+--> Average DELETE time for ObjectBox (100000 items) : 1,40 ms
+
+==========================================
+Start of the insertion benchmark for [PostgreSQL] with 1 000 000 players
+==========================================
+Run 1 (WARM-UP - Ignored) : 636706,10 ms
+Run 2 : 600951,14 ms
+Run 3 : 598209,38 ms
+Run 4 : 606059,03 ms
+Run 5 : 592573,27 ms
+Run 6 : 591452,27 ms
+--> Average insertion time for PostgreSQL (1000000 items) : 597849,02 ms
+
+==========================================
+Start of the GET benchmark for [PostgreSQL] with 1 000 000 players
+==========================================
+Run 1 (WARM-UP - Ignored) : 5,51 ms
+Run 2 : 1,46 ms
+Run 3 : 1,35 ms
+Run 4 : 1,35 ms
+Run 5 : 1,70 ms
+Run 6 : 1,70 ms
+--> Average GET time for PostgreSQL (1000000 items) : 1,51 ms
+
+==========================================
+Start of the SEARCH_LEG benchmark for [PostgreSQL] with 1 000 000 players
+==========================================
+Run 1 (WARM-UP - Ignored) : 2853,71 ms
+Run 2 : 383,67 ms
+Run 3 : 382,92 ms
+Run 4 : 380,81 ms
+Run 5 : 379,16 ms
+Run 6 : 370,12 ms
+--> Average SEARCH_LEG time for PostgreSQL (1000000 items) : 379,34 ms
+--> SEARCH_LEG results per run for PostgreSQL : [716071, 716071, 716071, 716070, 716070, 716070]
+
+==========================================
+Start of the SEARCH_ACT benchmark for [PostgreSQL] with 1 000 000 players
+==========================================
+Run 1 (WARM-UP - Ignored) : 271,35 ms
+Run 2 : 271,02 ms
+Run 3 : 270,62 ms
+Run 4 : 277,88 ms
+Run 5 : 266,50 ms
+Run 6 : 267,55 ms
+--> Average SEARCH_ACT time for PostgreSQL (1000000 items) : 270,72 ms
+--> SEARCH_ACT results per run for PostgreSQL : [51402, 51402, 51402, 51402, 51402, 51402]
+
+==========================================
+Start of the UPDATE benchmark for [PostgreSQL] with 1 000 000 players
+==========================================
+Run 1 (WARM-UP - Ignored) : 4,33 ms
+Run 2 : 2,13 ms
+Run 3 : 1,85 ms
+Run 4 : 1,74 ms
 Run 5 : 1,82 ms
-Run 6 : 1,74 ms
---> Average UPDATE time for PostgreSQL (1000000 items) : 1,83 ms
+Run 6 : 1,85 ms
+--> Average UPDATE time for PostgreSQL (1000000 items) : 1,88 ms
 
 ==========================================
-Start of the insertion benchmark for [ObjectDB] with 1000000 players
+Start of the DELETE benchmark for [PostgreSQL] with 1 000 000 players
+==========================================
+Run 1 (WARM-UP - Ignored) : 6,36 ms
+Run 2 : 4,13 ms
+Run 3 : 4,28 ms
+Run 4 : 4,21 ms
+Run 5 : 4,36 ms
+Run 6 : 4,32 ms
+--> Average DELETE time for PostgreSQL (1000000 items) : 4,26 ms
+
+==========================================
+Start of the insertion benchmark for [ObjectDB] with 1 000 000 players
 ==========================================
 Error during execution 1 : Error inserting players into ObjectDB
 Error during ObjectDB benchmark : ulb.exception.DaoException: Error inserting players into ObjectDB
 
 ==========================================
-Start of the insertion benchmark for [ObjectBox] with 1000000 players
+Start of the insertion benchmark for [ObjectBox] with 1 000 000 players
 ==========================================
-Run 1 (WARM-UP - Ignored) : 278113,01 ms
-001-17:48:45.3929 [ERROR] Storage error (code -30788)
-Error during execution 2 : Remove failed (-30788)
-Error during ObjectBox benchmark : io.objectbox.exception.DbException: Remove failed (-30788) (error code -30788)
+Run 1 (WARM-UP - Ignored) : 341711,03 ms
+Run 2 : 321668,46 ms
+Run 3 : 321217,60 ms
+Run 4 : 303558,09 ms
+Run 5 : 272954,82 ms
+Run 6 : 318120,44 ms
+--> Average insertion time for ObjectBox (1000000 items) : 307503,88 ms
+
+==========================================
+Start of the GET benchmark for [ObjectBox] with 1 000 000 players
+==========================================
+Run 1 (WARM-UP - Ignored) : 0,62 ms
+Run 2 : 0,29 ms
+Run 3 : 0,25 ms
+Run 4 : 0,33 ms
+Run 5 : 0,44 ms
+Run 6 : 0,45 ms
+--> Average GET time for ObjectBox (1000000 items) : 0,35 ms
+
+==========================================
+Start of the SEARCH_LEG benchmark for [ObjectBox] with 1 000 000 players
+==========================================
+Run 1 (WARM-UP - Ignored) : 2962,23 ms
+Run 2 : 1479,02 ms
+Run 3 : 1490,47 ms
+Run 4 : 1507,14 ms
+Run 5 : 1515,50 ms
+Run 6 : 1489,70 ms
+--> Average SEARCH_LEG time for ObjectBox (1000000 items) : 1496,36 ms
+--> SEARCH_LEG results per run for ObjectBox : [716071, 716071, 716071, 716070, 716070, 716070]
+
+==========================================
+Start of the SEARCH_ACT benchmark for [ObjectBox] with 1 000 000 players
+==========================================
+Run 1 (WARM-UP - Ignored) : 1021,22 ms
+Run 2 : 1033,84 ms
+Run 3 : 1024,05 ms
+Run 4 : 1031,50 ms
+Run 5 : 1029,95 ms
+Run 6 : 1041,98 ms
+--> Average SEARCH_ACT time for ObjectBox (1000000 items) : 1032,26 ms
+--> SEARCH_ACT results per run for ObjectBox : [51402, 51402, 51402, 51402, 51402, 51402]
+
+==========================================
+Start of the UPDATE benchmark for [ObjectBox] with 1 000 000 players
+==========================================
+Run 1 (WARM-UP - Ignored) : 1,74 ms
+Run 2 : 2,45 ms
+Run 3 : 0,46 ms
+Run 4 : 0,39 ms
+Run 5 : 0,47 ms
+Run 6 : 0,48 ms
+--> Average UPDATE time for ObjectBox (1000000 items) : 0,85 ms
+
+==========================================
+Start of the DELETE benchmark for [ObjectBox] with 1 000 000 players
+==========================================
+Run 1 (WARM-UP - Ignored) : 5,88 ms
+Run 2 : 4,74 ms
+Run 3 : 1,56 ms
+Run 4 : 1,22 ms
+Run 5 : 1,20 ms
+Run 6 : 1,04 ms
+--> Average DELETE time for ObjectBox (1000000 items) : 1,95 ms
 
 =========================================================================
                        SUMMARY OF AVERAGE TIMES (MS)                       
 ===========================================================================
 Operation  | SGBD            | Taille (N)   | Average Time (ms)   
 ---------------------------------------------------------------------------
-INSERT     | PostgreSQL      | 1000         | 505,23              
-GET        | PostgreSQL      | 1000         | 1,46                
-UPDATE     | PostgreSQL      | 1000         | 1,74                
-INSERT     | ObjectDB        | 1000         | 46,98               
-GET        | ObjectDB        | 1000         | 0,60                
-UPDATE     | ObjectDB        | 1000         | 0,33                
-INSERT     | ObjectBox       | 1000         | 95,14               
-GET        | ObjectBox       | 1000         | 0,21                
-UPDATE     | ObjectBox       | 1000         | 0,27                
-INSERT     | PostgreSQL      | 10000        | 5833,41             
-GET        | PostgreSQL      | 10000        | 1,52                
-UPDATE     | PostgreSQL      | 10000        | 2,11                
-INSERT     | ObjectDB        | 10000        | 482,75              
-GET        | ObjectDB        | 10000        | 0,29                
-UPDATE     | ObjectDB        | 10000        | 0,23                
-INSERT     | ObjectBox       | 10000        | 1151,15             
-GET        | ObjectBox       | 10000        | 0,12                
-UPDATE     | ObjectBox       | 10000        | 0,29                
-INSERT     | PostgreSQL      | 100000       | 61100,10            
-GET        | PostgreSQL      | 100000       | 1,73                
-UPDATE     | PostgreSQL      | 100000       | 1,81                
-INSERT     | ObjectDB        | 100000       | 3643,15             
-GET        | ObjectDB        | 100000       | 0,84                
-UPDATE     | ObjectDB        | 100000       | 0,31                
-INSERT     | ObjectBox       | 100000       | 10183,68            
-GET        | ObjectBox       | 100000       | 0,21                
-UPDATE     | ObjectBox       | 100000       | 0,41                
-INSERT     | PostgreSQL      | 1000000      | 674640,10           
-GET        | PostgreSQL      | 1000000      | 1,74                
-UPDATE     | PostgreSQL      | 1000000      | 1,83                
+INSERT     | PostgreSQL      | 1 000        | 454,24              
+GET        | PostgreSQL      | 1 000        | 1,73                
+SEARCH_LEG | PostgreSQL      | 1 000        | 1,77                
+SEARCH_ACT | PostgreSQL      | 1 000        | 2,08                
+UPDATE     | PostgreSQL      | 1 000        | 1,79                
+DELETE     | PostgreSQL      | 1 000        | 4,65                
+INSERT     | ObjectDB        | 1 000        | 47,50               
+GET        | ObjectDB        | 1 000        | 0,65                
+SEARCH_LEG | ObjectDB        | 1 000        | 5,30                
+SEARCH_ACT | ObjectDB        | 1 000        | 1,60                
+UPDATE     | ObjectDB        | 1 000        | 0,49                
+DELETE     | ObjectDB        | 1 000        | 0,66                
+INSERT     | ObjectBox       | 1 000        | 494,91              
+GET        | ObjectBox       | 1 000        | 0,24                
+SEARCH_LEG | ObjectBox       | 1 000        | 1,12                
+SEARCH_ACT | ObjectBox       | 1 000        | 0,69                
+UPDATE     | ObjectBox       | 1 000        | 0,42                
+DELETE     | ObjectBox       | 1 000        | 1,07                
+INSERT     | PostgreSQL      | 10 000       | 6788,66             
+GET        | PostgreSQL      | 10 000       | 1,45                
+SEARCH_LEG | PostgreSQL      | 10 000       | 9,31                
+SEARCH_ACT | PostgreSQL      | 10 000       | 13,19               
+UPDATE     | PostgreSQL      | 10 000       | 5,94                
+DELETE     | PostgreSQL      | 10 000       | 17,77               
+INSERT     | ObjectDB        | 10 000       | 402,68              
+GET        | ObjectDB        | 10 000       | 0,51                
+SEARCH_LEG | ObjectDB        | 10 000       | 31,20               
+SEARCH_ACT | ObjectDB        | 10 000       | 6,77                
+UPDATE     | ObjectDB        | 10 000       | 0,38                
+DELETE     | ObjectDB        | 10 000       | 0,39                
+INSERT     | ObjectBox       | 10 000       | 2218,64             
+GET        | ObjectBox       | 10 000       | 0,17                
+SEARCH_LEG | ObjectBox       | 10 000       | 13,81               
+SEARCH_ACT | ObjectBox       | 10 000       | 9,00                
+UPDATE     | ObjectBox       | 10 000       | 0,52                
+DELETE     | ObjectBox       | 10 000       | 1,21                
+INSERT     | PostgreSQL      | 100 000      | 54970,87            
+GET        | PostgreSQL      | 100 000      | 1,52                
+SEARCH_LEG | PostgreSQL      | 100 000      | 52,67               
+SEARCH_ACT | PostgreSQL      | 100 000      | 36,99               
+UPDATE     | PostgreSQL      | 100 000      | 1,77                
+DELETE     | PostgreSQL      | 100 000      | 4,19                
+INSERT     | ObjectDB        | 100 000      | 3625,50             
+GET        | ObjectDB        | 100 000      | 0,70                
+SEARCH_LEG | ObjectDB        | 100 000      | 261,33              
+SEARCH_ACT | ObjectDB        | 100 000      | 73,97               
+UPDATE     | ObjectDB        | 100 000      | 1,47                
+DELETE     | ObjectDB        | 100 000      | 0,49                
+INSERT     | ObjectBox       | 100 000      | 19908,30            
+GET        | ObjectBox       | 100 000      | 0,44                
+SEARCH_LEG | ObjectBox       | 100 000      | 141,63              
+SEARCH_ACT | ObjectBox       | 100 000      | 97,37               
+UPDATE     | ObjectBox       | 100 000      | 0,43                
+DELETE     | ObjectBox       | 100 000      | 1,40                
+INSERT     | PostgreSQL      | 1 000 000    | 597849,02           
+GET        | PostgreSQL      | 1 000 000    | 1,51                
+SEARCH_LEG | PostgreSQL      | 1 000 000    | 379,34              
+SEARCH_ACT | PostgreSQL      | 1 000 000    | 270,72              
+UPDATE     | PostgreSQL      | 1 000 000    | 1,88                
+DELETE     | PostgreSQL      | 1 000 000    | 4,26                
+INSERT     | ObjectBox       | 1 000 000    | 307503,88           
+GET        | ObjectBox       | 1 000 000    | 0,35                
+SEARCH_LEG | ObjectBox       | 1 000 000    | 1496,36             
+SEARCH_ACT | ObjectBox       | 1 000 000    | 1032,26             
+UPDATE     | ObjectBox       | 1 000 000    | 0,85                
+DELETE     | ObjectBox       | 1 000 000    | 1,95                
 ===========================================================================
 
 Results exported successfully to 'results_benchmark.csv'.
