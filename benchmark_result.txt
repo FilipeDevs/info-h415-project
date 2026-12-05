@@ -274,13 +274,13 @@ Run 6 : 13,54 ms
 ==========================================
 Start of the UPDATE benchmark for [PostgreSQL] with 10 000 players
 ==========================================
-Run 1 (WARM-UP - Ignored) : 3,99 ms
-Run 2 : 13,61 ms
-Run 3 : 4,91 ms
-Run 4 : 3,12 ms
-Run 5 : 4,87 ms
-Run 6 : 3,21 ms
---> Average UPDATE time for PostgreSQL (10000 items) : 5,94 ms
+Run 1 (WARM-UP - Ignored) : 2,65 ms
+Run 2 : 1,92 ms
+Run 3 : 1,83 ms
+Run 4 : 1,72 ms
+Run 5 : 1,69 ms
+Run 6 : 2,05 ms
+--> Average UPDATE time for PostgreSQL (10000 items) : 1,84 ms
 
 ==========================================
 Start of the DELETE benchmark for [PostgreSQL] with 10 000 players
