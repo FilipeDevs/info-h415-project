@@ -14,6 +14,7 @@
 \usepackage{ragged2e}
 \usepackage{float}
 \usepackage{pgfplots}
+\usepackage{microtype}
 \pgfplotsset{compat=1.18}
 \newcolumntype{L}{>{\RaggedRight\arraybackslash}X}
 \usetikzlibrary{positioning, arrows.meta, fit, backgrounds}
@@ -1063,7 +1064,6 @@ Point retrieval measures the cost of locating a single \texttt{Player} by identi
     \pgfplotslegendfromname{sharedlegend_all}
     \vspace{0.25cm}
 
-    % --- LIGNE 1 : GET & UPDATE ---
     \begin{minipage}[t]{0.48\textwidth}
         \centering
         \begin{tikzpicture}
@@ -1138,7 +1138,6 @@ Point retrieval measures the cost of locating a single \texttt{Player} by identi
 
     \vspace{0.3cm}
 
-    % --- LIGNE 2 : SEARCH_LEG & SEARCH_ACT ---
     \begin{minipage}[t]{0.48\textwidth}
         \centering
         \begin{tikzpicture}
@@ -1205,7 +1204,6 @@ Point retrieval measures the cost of locating a single \texttt{Player} by identi
 
     \vspace{0.3cm}
 
-    % --- LIGNE 3 : DELETE (centré, même largeur que les autres pour cohérence) ---
     \begin{minipage}[t]{0.48\textwidth}
         \centering
         \begin{tikzpicture}
@@ -1261,25 +1259,25 @@ Transactional updates evaluate the overhead of mutating an existing persistent p
 \end{itemize}
 
 \subsubsection{Multi-criteria search - TODO}
-Multi-criteria searches evaluate how each system filters the whole population of players on criteria spread across their object graph, either over all of a player's teams (\texttt{SEARCH\_LEG}) or over the active team only (\texttt{SEARCH\_ACT}):
+Multi-criteria searches evaluate how each system filters the whole population of players on criteria spread across their object graph, either over all of a player's teams (\texttt{SEARCH\_LEG}) or over the active team only (\texttt{SEARCH\_ACT}) (Figure~\ref{fig:bench_all}, middle):
 
 \begin{itemize}
-    \item \textbf{PostgreSQL:}
+    \item \textbf{PostgreSQL:} Unlike point operations, full-population searches scale linearly with $N$, rising from $1.77\text{ ms}$ ($1\text{K}$) to $379.34\text{ ms}$ ($1\text{M}$) for \texttt{SEARCH\_LEG}, and from $2.08\text{ ms}$ ($1\text{K}$) to $270.72\text{ ms}$ ($1\text{M}$) for \texttt{SEARCH\_ACT}. While embedded execution gives the object databases an advantage at $1\text{K}$ and $10\text{K}$ on the selective \texttt{SEARCH\_ACT} query, PostgreSQL overtakes both systems at scale ($100\text{K}$ and $1\text{M}$).
 
-    \item \textbf{ObjectDB:}
+    \item \textbf{ObjectDB:} On the unselective \texttt{SEARCH\_LEG} scan, ObjectDB scales from $5.30\text{ ms}$ ($1\text{K}$) to $31.20\text{ ms}$ ($10\text{K}$) and $261.33\text{ ms}$ ($100\text{K}$), making it $2.99\times$ to $4.96\times$ slower than PostgreSQL because JPQL must traverse every \texttt{Player} and its embedded \texttt{Team.members} collections in the JVM. On the narrower \texttt{SEARCH\_ACT} query, following the single-valued \texttt{currentTeam} reference avoids scanning inactive teams, allowing ObjectDB to outperform PostgreSQL at $1\text{K}$ ($1.60\text{ ms}$ vs.\ $2.08\text{ ms}$, $1.30\times$ faster) and $10\text{K}$ ($6.77\text{ ms}$ vs.\ $13.19\text{ ms}$, $1.95\times$ faster), before falling $2.00\times$ behind at $100\text{K}$ ($73.97\text{ ms}$ vs.\ $36.99\text{ ms}$) due to page-cache and JVM heap pressure.
 
-    \item \textbf{ObjectBox:}
+    \item \textbf{ObjectBox:} At $1\text{K}$ players, ObjectBox achieves the lowest search latency on both workloads ($1.12\text{ ms}$ on \texttt{SEARCH\_LEG} and $0.69\text{ ms}$ on \texttt{SEARCH\_ACT}, $1.58\times$ and $3.01\times$ faster than PostgreSQL) and remains $1.47\times$ faster than PostgreSQL on \texttt{SEARCH\_ACT} at $10\text{K}$ ($9.00\text{ ms}$ vs.\ $13.19\text{ ms}$). However, its latency grows super-linearly at larger scales, reaching $141.63\text{ ms}$ ($100\text{K}$) and $1\,496.36\text{ ms}$ ($1\text{M}$) on \texttt{SEARCH\_LEG}, and $97.37\text{ ms}$ ($100\text{K}$) and $1\,032.26\text{ ms}$ ($1\text{M}$) on \texttt{SEARCH\_ACT} ($3.94\times$ and $3.81\times$ slower than PostgreSQL at $1\text{M}$). Chaining \texttt{link()} predicates across $36.75\text{M}$ separate entities (\texttt{Player} $\rightarrow$ \texttt{Team} $\rightarrow$ \texttt{Pokemon}) incurs substantial pointer-chasing overhead across memory-mapped B+trees compared to PostgreSQL's set-oriented join execution.
 \end{itemize}
 
 \subsubsection{Entity deletion}
-Deletion evaluates the cost of removing a complete player graph and committing the change:
+Deletion evaluates the cost of removing a complete player graph and committing the change to durable storage (Figure~\ref{fig:bench_all}, bottom):
 
 \begin{itemize}
-    \item \textbf{PostgreSQL:}
+    \item \textbf{PostgreSQL:} Deletion latency remains virtually invariant to dataset size across three orders of magnitude, fluctuating within a narrow band between $4.19\text{ ms}$ ($100\text{K}$) and $4.65\text{ ms}$ ($1\text{K}$), and stabilizes at $4.33\text{ ms}$ ($10\text{K}$) and $4.26\text{ ms}$ ($1\text{M}$). Because a player profile spans four normalized tables with a circular foreign key constraint, every deletion requires breaking the \texttt{current\_team} link and executing four sequential \texttt{DELETE} statements followed by a network round-trip commit, establishing a latency floor above $4\text{ ms}$.
 
-    \item \textbf{ObjectDB:}
+    \item \textbf{ObjectDB:} ObjectDB achieves the lowest deletion latency across all completed scales, recording $0.66\text{ ms}$ at $1\text{K}$, $0.39\text{ ms}$ at $10\text{K}$, and $0.49\text{ ms}$ at $100\text{K}$—outperforming PostgreSQL by $7.05\times$ to $11.10\times$. Thanks to JPA cascading persistence (\texttt{CascadeType.ALL}), a single \texttt{em.remove()} call on the root \texttt{Player} automatically deletes its owned \texttt{Team} entities along with all embedded \texttt{Pokemon} and \texttt{Item} values inside one local page flush.
 
-    \item \textbf{ObjectBox:}
+    \item \textbf{ObjectBox:} ObjectBox sustains sub-two-millisecond deletion across all scales, rising gradually from $1.07\text{ ms}$ at $1\text{K}$ to $1.21\text{ ms}$ at $10\text{K}$, $1.40\text{ ms}$ at $100\text{K}$, and $1.95\text{ ms}$ at $1\text{M}$ ($+82.2\%$ over three orders of magnitude). While this remains $2.18\times$ to $4.35\times$ faster than PostgreSQL, it is $1.62\times$ to $3.10\times$ slower than ObjectDB. Because ObjectBox lacks cascading deletes, removing one player requires locating and explicitly deleting an average of $36.75$ separate objects across five boxes inside \texttt{store.runInTx()}.
 \end{itemize}
 
 \subsection{Critical analysis by DBMS}
