@@ -871,7 +871,7 @@ Table~\ref{tab:operations} summarizes them.
         DELETE                      & Delete one player by its name together with its complete graph (teams, team members, inventory entries) and commit the transaction. & Write (point)   & One graph             \\
         \bottomrule
     \end{tabularx}
-    \caption{The five evaluated operations.}
+    \caption{The six evaluated operations.}
     \label{tab:operations}
 \end{table}
 
@@ -1280,17 +1280,17 @@ Deletion evaluates the cost of removing a complete player graph and committing t
 \subsection{Critical analysis by DBMS}
 
 \subsubsection{PostgreSQL}
-PostgreSQL illustrates the classic trade-offs inherent in relational database management systems based on a client-server architecture. Its primary limitation in this domain is the \emph{object-relational impedance mismatch}: decomposing hierarchical player profiles across four normalized tables increases processing time ($61.10\text{ s}$ vs.\ $3.64\text{ s}$ on ObjectDB at $100\text{K}$), even with JDBC batching optimizations enabled. Similarly, point reads and updates incur a baseline latency floor of $\approx 1.5$ to $2.1\text{ ms}$ due to relational join reconstruction and client-server TCP/IP round-trips.
+PostgreSQL illustrates the classic trade-offs inherent in relational database management systems based on a client-server architecture. Its primary limitation in this domain is the \emph{object-relational impedance mismatch}: decomposing hierarchical player profiles across four normalized tables increases processing time ($54.97\text{ s}$ vs.\ $3.63\text{ s}$ on ObjectDB at $100\text{K}$), even with JDBC batching optimizations enabled. Similarly, point reads and updates incur a baseline latency floor of $\approx 1.45$ to $1.88\text{ ms}$ due to relational join reconstruction and client-server TCP/IP round-trips.
 
 However, unlike ObjectDB's evaluation tier, PostgreSQL imposes no artificial entity limit and completes the full $1\,000\,000$-player benchmark without restriction. It remains a solid choice when shared multi-process access or standard SQL tooling is required.
 
 \subsubsection{ObjectDB}
-ObjectDB aligns closest with the conceptual domain model and eliminates the impedance mismatch almost entirely. Using standard JPA annotations (\texttt{@Entity}, \texttt{@Embeddable}, \texttt{@ElementCollection}, and \texttt{Cascade\-Type.ALL}), complex collections such as player inventories (\texttt{Map<Item, Integer>}) and team rosters are persisted natively via reachability. This direct mapping between objects and pages enables the highest insertion rates in the benchmark for bulk data insertion (up to $16.77\times$ faster than PostgreSQL at $100\text{K}$) as well as rapid, constant-time transactional updates ($0.23$ to $0.33\text{ ms}$). Furthermore, using JPA preserves portability to relational storage systems should architectural requirements evolve.
+ObjectDB aligns closest with the conceptual domain model and eliminates the impedance mismatch almost entirely. Using standard JPA annotations (\texttt{@Entity}, \texttt{@Embeddable}, \texttt{@ElementCollection}, and \texttt{Cascade\-Type.ALL}), complex collections such as player inventories (\texttt{Map<Item, Integer>}) and team rosters are persisted natively via reachability. This direct mapping between objects and pages enables the highest insertion rates in the benchmark for bulk data insertion (up to $15.16\times$ faster than PostgreSQL at $100\text{K}$) as well as rapid, constant-time transactional updates ($0.38$ to $0.49\text{ ms}$). Furthermore, using JPA preserves portability to relational storage systems should architectural requirements evolve.
 
 However, ObjectDB has a notable drawback. Its commercial licensing model limits the free edition to 1 million persistent entity instances and 10 persistable classes. Given that each \texttt{Player} entity can have up to 10 distinct \texttt{Team} entities, scaling to support 1 million players results in approximately 6.5 million entity objects hitting the strict limit imposed by the license.
 
 \subsubsection{ObjectBox}
-ObjectBox is built for ultra-low-latency embedded persistence, and the empirical results confirm its strength on read-heavy workloads. Powered by a native C++ storage engine, memory-mapped file I/O, and zero-copy FlatBuffers serialization, it achieves sub-millisecond point retrievals ($0.12$ to $0.21\text{ ms}$) that remain invariant from $1\text{K}$ to $1\text{M}$ players, outperforming PostgreSQL by up to $12.67\times$ and ObjectDB by up to $4.00\times$.
+ObjectBox is built for ultra-low-latency embedded persistence, and the empirical results confirm its strength on read-heavy workloads. Powered by a native C++ storage engine, memory-mapped file I/O, and zero-copy FlatBuffers serialization, it achieves sub-millisecond point retrievals ($0.17$ to $0.44\text{ ms}$) that remain invariant from $1\text{K}$ to $1\text{M}$ players, outperforming PostgreSQL by up to $8.53\times$ and ObjectDB by up to $3.00\times$.
 
 Its main limitations stem from its data model expressiveness and proprietary API. Because ObjectBox does not natively support embedded key-value maps, inventories must be manually normalized into auxiliary \texttt{InventoryEntry} entities linked via \texttt{ToOne} and \texttt{ToMany} relationships, making bulk inserts slower than ObjectDB. Nevertheless, once the store directory is cleanly reset between benchmark runs, ObjectBox scales smoothly up to $1\,000\,000$ players ($36.75\text{M}$ interconnected entities) without hitting the licensing restrictions that block ObjectDB.
 
@@ -1301,7 +1301,7 @@ Performance test results from our benchmarks demonstrate that, \textbf{for our R
 
 Table~\ref{tab:overall_comparison} contrasts the three evaluated systems across their core architectural, modeling, and empirical performance dimensions.
 
-\begin{table}[H]
+\begin{table}[h]
     \centering
     \small
     \begin{tabularx}{\textwidth}{>{\RaggedRight\bfseries}p{3.1cm} L L L}
@@ -1314,15 +1314,15 @@ Table~\ref{tab:overall_comparison} contrasts the three evaluated systems across 
         \addlinespace[4pt]
         \textbf{API \& Standard Compliance}     & Standard SQL / JDBC                                                            & Standard JPA / JPQL                                                              & Proprietary generated API and typed query builder                                 \\
         \addlinespace[4pt]
-        \textbf{Bulk Insertion Rate}            & Baseline ($61.10\text{ s}$ at $100\text{K}$, $674.64\text{ s}$ at $1\text{M}$) & \textbf{Fastest} ($10.75\times$ to $16.77\times$ faster than PostgreSQL)         & Fast ($5.07\times$ to $6.00\times$ faster than PostgreSQL, slower than ObjectDB)  \\
+        \textbf{Bulk Insertion Rate}            & Baseline ($54.97\text{ s}$ at $100\text{K}$, $597.85\text{ s}$ at $1\text{M}$) & \textbf{Fastest} ($9.56\times$ to $15.16\times$ faster than PostgreSQL)          & Fast ($1.27\times$ to $2.76\times$ faster than PostgreSQL, slower than ObjectDB)  \\
         \addlinespace[4pt]
-        \textbf{Point Read (GET) Latency}       & Moderate ($1.46$ to $1.74\text{ ms}$, join \& IPC overhead)                    & Low ($0.29$ to $0.84\text{ ms}$)                                                 & \textbf{Lowest} ($0.12$ to $0.21\text{ ms}$)                                      \\
+        \textbf{Point Read (GET) Latency}       & Moderate ($1.45$ to $1.73\text{ ms}$, join \& IPC overhead)                    & Low ($0.51$ to $0.70\text{ ms}$)                                                 & \textbf{Lowest} ($0.17$ to $0.44\text{ ms}$)                                      \\
         \addlinespace[4pt]
-        \textbf{Update Latency}                 & Moderate ($1.74$ to $2.11\text{ ms}$, network \& WAL sync)                     & \textbf{Lowest at scale} ($0.23$ to $0.33\text{ ms}$)                            & Very low ($0.27$ to $0.41\text{ ms}$)                                             \\
+        \textbf{Update Latency}                 & Moderate ($1.77$ to $1.88\text{ ms}$, network \& WAL sync)                     & \textbf{Lowest at scale} ($0.38$ to $0.49\text{ ms}$)                            & Very low ($0.42$ to $0.85\text{ ms}$)                                             \\
         \addlinespace[4pt]
-        \textbf{Delete Latency}                 &                                                                                &                                                                                  &                                                                                   \\
+        \textbf{Delete Latency}                 & Moderate ($4.19$ to $4.65\text{ ms}$, multi-table cascade)                      & \textbf{Lowest} ($0.39$ to $0.66\text{ ms}$, cascading)                          & Low ($1.07$ to $1.95\text{ ms}$)                      \\
         \addlinespace[4pt]
-        \textbf{Multi-criteria Search}          &                                                                                &                                                                                  &                                                                                   \\
+        \textbf{Multi-criteria Search}          & \textbf{Fastest at scale} ($37.0$--$52.7\text{ ms}$ at $100\text{K}$, $270.7$--$379.3\text{ ms}$ at $1\text{M}$) & Moderate ($74.0$--$261.3\text{ ms}$ at $100\text{K}$)                            & Fastest at $1\text{K}$ ($0.69$--$1.12\text{ ms}$), slower at scale ($1.03$--$1.50\text{ s}$ at $1\text{M}$) \\
         \addlinespace[4pt]
         \textbf{Scalability Limit (1M Players)} & \textbf{Completed} without restriction                                         & Blocked by free license ($1\text{M}$ entity cap)                                 & \textbf{Completed} without restriction                                     \\
         \addlinespace[4pt]
@@ -1342,12 +1342,12 @@ Table~\ref{tab:overall_comparison} contrasts the three evaluated systems across 
     \item \textbf{PostgreSQL:}
         \begin{itemize}
             \item \emph{Pros:} Proven scalability up to and beyond $1\,000\,000$ player profiles; standardized SQL ecosystem and mature migration/monitoring tools; open-source with no artificial entity caps.
-            \item \emph{Cons:} Severe object-relational impedance mismatch requiring 3NF decomposition across four tables; an order-of-magnitude slower bulk ingestion ($61.10\text{ s}$ vs.\ $3.64\text{ s}$ at $100\text{K}$); persistent $\approx 1.5$ to $2.1\text{ ms}$ latency floor on single-profile reads and updates due to relational joins and TCP/IP round-trips.
+            \item \emph{Cons:} Severe object-relational impedance mismatch requiring 3NF decomposition across four tables; an order-of-magnitude slower bulk ingestion ($54.97\text{ s}$ vs.\ $3.63\text{ s}$ at $100\text{K}$); persistent $\approx 1.45$ to $1.88\text{ ms}$ latency floor on single-profile reads and updates due to relational joins and TCP/IP round-trips.
         \end{itemize}
 
     \item \textbf{ObjectDB:}
         \begin{itemize}
-            \item \emph{Pros:} Eliminates impedance mismatch via standard JPA annotations, native \texttt{@ElementCollection} maps, and persistence by reachability; highest bulk ingestion throughput ($27\,450\text{ players/s}$ at $100\text{K}$) and lowest update latency at scale ($0.23$ to $0.31\text{ ms}$); smooth portability path to relational databases via JPA/JPQL.
+            \item \emph{Pros:} Eliminates impedance mismatch via standard JPA annotations, native \texttt{@ElementCollection} maps, and persistence by reachability; highest bulk ingestion throughput ($27\,582\text{ players/s}$ at $100\text{K}$) and lowest update latency at scale ($0.38$ to $0.49\text{ ms}$); smooth portability path to relational databases via JPA/JPQL.
             \item \emph{Cons:} Commercial license restricts the free edition to $1\,000\,000$ persistent entity instances and $10$ classes (preventing the $1\text{M}$-player benchmark); JVM-only ecosystem.
         \end{itemize}
 
@@ -1364,13 +1364,13 @@ Based on our experimental results, object-oriented databases outperform PostgreS
 
 \begin{enumerate}
     \item \textbf{ObjectDB - The best choice for the core Java RPG application:}
-        For a stateful Java game server managing complex, write-intensive player profiles, ObjectDB is the best solution. It maps the conceptual domain model directly without normalization overhead (supporting native \texttt{Map<Item, Integer>} inventories and reachability persistence), achieves the highest bulk ingestion rate ($16.77\times$ faster than PostgreSQL at $100\text{K}$ players), and delivers constant sub-millisecond transactional updates ($0.23$ to $0.33\text{ ms}$). Furthermore, its reliance on standard JPA preserves portability to relational engines if architectural requirements ever change. The only major drawback is that deploying it beyond one million entities requires acquiring a commercial license to lift the evaluation tier cap.
+        For a stateful Java game server managing complex, write-intensive player profiles, ObjectDB is the best solution. It maps the conceptual domain model directly without normalization overhead (supporting native \texttt{Map<Item, Integer>} inventories and reachability persistence), achieves the highest bulk ingestion rate ($15.16\times$ faster than PostgreSQL at $100\text{K}$ players), and delivers constant sub-millisecond transactional updates ($0.38$ to $0.49\text{ ms}$). Furthermore, its reliance on standard JPA preserves portability to relational engines if architectural requirements ever change. The only major drawback is that deploying it beyond one million entities requires acquiring a commercial license to lift the evaluation tier cap.
 
     \item \textbf{ObjectBox - The best choice for read-heavy client or mobile deployments:}
         When the application targets resource-constrained client devices, mobile platforms, or offline-first local caches where ultra-fast profile loading is paramount, ObjectBox is the strongest candidate. Thanks to its native C++ engine, memory-mapped I/O, and zero-copy FlatBuffers serialization, it achieves the lowest point retrieval latency ($0.17$ to $0.44\text{ ms}$, up to $8.53\times$ faster than PostgreSQL) with virtually zero degradation up to $1\text{M}$ players, at the cost of a proprietary API and manual map decomposition.
 
     \item \textbf{PostgreSQL - Reserved for multi-process concurrency and SQL analytical workloads:}
-        Although PostgreSQL suffers from severe impedance mismatch and a persistent $\approx 1.5$ to $2.1\text{ ms}$ latency floor due to relational joins and TCP/IP round-trips, it scales reliably to $1\text{M}$ players without licensing caps while supporting true multi-process concurrency. While ObjectBox also reaches the $1\text{M}$-player scale without entity limits, it remains restricted to a single host process. Consequently, PostgreSQL should be preferred over an OODBMS for this application when multiple independent services require concurrent access to the database or when standard SQL analytical querying across the player base is needed.
+        Although PostgreSQL suffers from severe impedance mismatch and a persistent $\approx 1.45$ to $1.88\text{ ms}$ latency floor due to relational joins and TCP/IP round-trips, it scales reliably to $1\text{M}$ players without licensing caps while supporting true multi-process concurrency. While ObjectBox also reaches the $1\text{M}$-player scale without entity limits, it remains restricted to a single host process. Consequently, PostgreSQL should be preferred over an OODBMS for this application when multiple independent services require concurrent access to the database or when standard SQL analytical querying across the player base is needed.
 \end{enumerate}
 
 \section{Conclusion}
