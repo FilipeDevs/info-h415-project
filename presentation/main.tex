@@ -6,7 +6,7 @@
 \setcounter{FootlineChoice}{1}
 
 
-\title{Advenced Databases\\Object-oriented databases with ObjectDB
+\title{Advanced Databases\\Object-oriented databases with ObjectDB
 and ObjectBox}
 \date{14 December 2026}
 \author[]{
@@ -28,16 +28,53 @@ and ObjectBox}
 \end{frame}
 
 \begin{frame}{Introduction}
-    \begin{block}{Context \& Motivation}
-        Modern software is built around \textbf{object-oriented models}, yet persistent storage still relies mostly on \textbf{relational table}, forcing continuous translation between two paradigms.
+    \begin{block}{Context}
+        Applications are written with \textbf{objects}, but data mostly ends up in \textbf{relational tables}.
+        What if we stored the objects directly?
     \end{block}
 
-    \vspace{0.5em}
-    \begin{itemize}
-        \item \textbf{Project Goal:} Evaluate whether \textbf{Object-Oriented Databases (OODBMS)} are the technology of choice for graph-heavy applications compared to a relational baseline (\textbf{PostgreSQL}).
-        \item     \textbf{Studied OODBMS:} \textbf{ObjectDB} and \textbf{ObjectBox}.
+    \vspace{0.4em}
+    \textbf{Goal:} evaluate whether \textbf{object-oriented databases} are the technology of choice
+    for our application, compared to a relational baseline.
 
-    \end{itemize}
+    \vspace{0.6em}
+    \begin{center}
+        \begin{tikzpicture}[
+                font=\scriptsize,
+                box/.style={draw, rounded corners, align=center, minimum width=2.3cm,
+                minimum height=0.7cm, inner sep=3pt},
+                app/.style={box, fill=blue_hl_bg_2, text=white, minimum width=8.2cm},
+                oodb/.style={box, fill=blue_hl_bg_1!50},
+                rdb/.style={box, fill=gray!15},
+                arr/.style={-{Stealth[length=1.6mm]}, thick}
+            ]
+            \node[app]  (app) at (0,0)     {\textbf{Same RPG application} (Pokémon-like players, teams, inventories)};
+            \node[oodb] (odb) at (-2.9,-1.3) {\textbf{ObjectDB}\\OODBMS, JPA};
+            \node[oodb] (obx) at (0,-1.3)    {\textbf{ObjectBox}\\OODBMS, own API};
+            \node[rdb]  (pg)  at (2.9,-1.3)  {\textbf{PostgreSQL}\\relational baseline};
+            \draw[arr] (app.south -| odb) -- (odb);
+            \draw[arr] (app.south -| obx) -- (obx);
+            \draw[arr] (app.south -| pg)  -- (pg);
+        \end{tikzpicture}
+    \end{center}
+
+    \vspace{0.4em}
+    \textbf{How:} datasets from \textbf{1K to 1M players}; measure inserting players, loading a profile,
+    updating it, searching across all players and deleting an account.
+\end{frame}
+
+\begin{frame}{Outline}
+    \begin{enumerate}
+        \setlength{\itemsep}{0.7em}
+        \item \textbf{Foundations of object-oriented databases}\\
+              {\small origins, principles, standards, relational vs.\ object model}
+        \item \textbf{The systems studied}\\
+              {\small ObjectDB, ObjectBox, PostgreSQL as baseline}
+        \item \textbf{Application and benchmark}\\
+              {\small domain, data models, architecture, dataset, protocol}
+        \item \textbf{Results and comparative analysis}
+        \item \textbf{Pros and cons, conclusion}
+    \end{enumerate}
 \end{frame}
 
 \begin{frame}
