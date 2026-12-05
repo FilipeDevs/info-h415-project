@@ -996,7 +996,6 @@ Insertion latency highlights the fundamental architectural divergence between re
 
     \item \textbf{ObjectDB:} ObjectDB achieves the highest ingestion throughput across all completed scales, running $9.56\times$ faster than PostgreSQL at $1\text{K}$ ($47.50\text{ ms}$), $11.99\times$ faster at $10\text{K}$ ($402.68\text{ ms}$, scaling almost linearly by $8.47\times$), and $15.16\times$ faster at $100\text{K}$ ($3\,625.50\text{ ms}$, roughly $27\,582\text{ players/s}$). Because \texttt{Pokemon} and \texttt{Item} are stored as \texttt{@Embeddable} value objects and \texttt{Team} relationships use \texttt{CascadeType.ALL}, ObjectDB traverses the reachability graph in memory and writes contiguous object pages directly into a single \texttt{.odb} file without join-table fan-out.
 
-        %TODO: ajouter l'analyse 1M
     \item \textbf{ObjectBox:} ObjectBox completes insertions $1.27\times$ to $2.76\times$ faster than PostgreSQL across all scales ($356.94\text{ ms}$ at $1\text{K}$, $2\,218.64\text{ ms}$ at $10\text{K}$, $19\,908.30\text{ ms}$ at $100\text{K}$, and $307\,503.88\text{ ms}$ at $1\text{M}$, corresponding to $\approx 3\,252\text{ players/s}$), but remains $5.49\times$ to $7.51\times$ slower than ObjectDB up to $100\text{K}$. ObjectBox lacks native embedded maps, requiring player inventories to be decomposed into explicit \texttt{InventoryEntry} entities linked via \texttt{ToOne} and \texttt{ToMany} relations inside \texttt{store.runInTx()}.
 \end{itemize}
 
@@ -1258,7 +1257,7 @@ Transactional updates evaluate the overhead of mutating an existing persistent p
     \item \textbf{ObjectBox:} ObjectBox achieves comparable update performance up to $100\text{K}$ players, recording $0.42\text{ ms}$ at $1\text{K}$, $0.52\text{ ms}$ at $10\text{K}$, and $0.43\text{ ms}$ at $100\text{K}$ ($3.54\times$ to $4.26\times$ faster than PostgreSQL, and within a few hundredths of a millisecond of ObjectDB, being $1.37\times$ slower at $10\text{K}$ but marginally faster at $1\text{K}$ and $100\text{K}$). Unlike its flat read profile, ObjectBox's latency increases by $+102.4\%$ between $1\text{K}$ and $1\text{M}$ ($0.42\text{ ms}$ to $0.85\text{ ms}$, still $2.21\times$ faster than PostgreSQL). Updating a player graph in ObjectBox requires re-serializing modified FlatBuffer records and synchronizing intermediate relation entities (such as \texttt{InventoryEntry} and \texttt{Team} links) inside \texttt{store.runInTx()}.
 \end{itemize}
 
-\subsubsection{Multi-criteria search - TODO}
+\subsubsection{Multi-criteria search}
 Multi-criteria searches evaluate how each system filters the whole population of players on criteria spread across their object graph, either over all of a player's teams (\texttt{SEARCH\_LEG}) or over the active team only (\texttt{SEARCH\_ACT}) (Figure~\ref{fig:bench_all}, middle):
 
 \begin{itemize}
@@ -1356,8 +1355,7 @@ Table~\ref{tab:overall_comparison} contrasts the three evaluated systems across 
 
     \item \textbf{ObjectBox:}
         \begin{itemize}
-                % TODO: modifier min et max
-            \item \emph{Pros:} Proven scalability up to and beyond $1\,000\,000$ player profiles; sub-millisecond point retrieval latency (\textbf{[min]} to \textbf{[max]}\text{ ms}) that remains nearly invariant up to $1\text{M}$ players thanks to memory-mapped I/O and FlatBuffers; cross-language native engine ideal for resource-constrained devices; compile-time type safety via generated query builders.
+            \item \emph{Pros:} Proven scalability up to and beyond $1\,000\,000$ player profiles; sub-millisecond point retrieval latency (0.17 to 0.44\ ms) that remains nearly invariant up to $1\text{M}$ players thanks to memory-mapped I/O and FlatBuffers; cross-language native engine ideal for resource-constrained devices; compile-time type safety via generated query builders.
             \item \emph{Cons:} Proprietary, non-standard API causing vendor lock-in; lacks native key-value map storage (requiring auxiliary \texttt{InventoryEntry} entities); no cascading removal, so every sub-object of a player must be deleted explicitly.
         \end{itemize}
 \end{itemize}
@@ -1370,9 +1368,8 @@ Based on our experimental results, object-oriented databases outperform PostgreS
     \item \textbf{ObjectDB - The best choice for the core Java RPG application:}
         For a stateful Java game server managing complex, write-intensive player profiles, ObjectDB is the best solution. It maps the conceptual domain model directly without normalization overhead (supporting native \texttt{Map<Item, Integer>} inventories and reachability persistence), achieves the highest bulk ingestion rate ($16.77\times$ faster than PostgreSQL at $100\text{K}$ players), and delivers constant sub-millisecond transactional updates ($0.23$ to $0.33\text{ ms}$). Furthermore, its reliance on standard JPA preserves portability to relational engines if architectural requirements ever change. The only major drawback is that deploying it beyond one million entities requires acquiring a commercial license to lift the evaluation tier cap.
 
-        % TODO: mettre à jour les chiffres
     \item \textbf{ObjectBox - The best choice for read-heavy client or mobile deployments:}
-        When the application targets resource-constrained client devices, mobile platforms, or offline-first local caches where ultra-fast profile loading is paramount, ObjectBox is the strongest candidate. Thanks to its native C++ engine, memory-mapped I/O, and zero-copy FlatBuffers serialization, it achieves the lowest point retrieval latency ($0.12$ to $0.21\text{ ms}$, up to $12.67\times$ faster than PostgreSQL) with virtually zero degradation up to $1\text{M}$ players, at the cost of a proprietary API and manual map decomposition.
+        When the application targets resource-constrained client devices, mobile platforms, or offline-first local caches where ultra-fast profile loading is paramount, ObjectBox is the strongest candidate. Thanks to its native C++ engine, memory-mapped I/O, and zero-copy FlatBuffers serialization, it achieves the lowest point retrieval latency ($0.17$ to $0.44\text{ ms}$, up to $8.53\times$ faster than PostgreSQL) with virtually zero degradation up to $1\text{M}$ players, at the cost of a proprietary API and manual map decomposition.
 
     \item \textbf{PostgreSQL - Reserved for multi-process concurrency and SQL analytical workloads:}
         Although PostgreSQL suffers from severe impedance mismatch and a persistent $\approx 1.5$ to $2.1\text{ ms}$ latency floor due to relational joins and TCP/IP round-trips, it scales reliably to $1\text{M}$ players without licensing caps while supporting true multi-process concurrency. While ObjectBox also reaches the $1\text{M}$-player scale without entity limits, it remains restricted to a single host process. Consequently, PostgreSQL should be preferred over an OODBMS for this application when multiple independent services require concurrent access to the database or when standard SQL analytical querying across the player base is needed.
