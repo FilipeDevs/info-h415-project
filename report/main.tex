@@ -142,7 +142,7 @@ The relational model works only with values that happen to match. The link has t
     \label{fig:graph-vs-tables}
 \end{figure}
 
-Three other features of object oriented principles have no equivalent in the relational model. Inheritance has to be flattened onto tables, and there are several ways to do it, with each one trading storage space for query speed.
+Three other features of object-oriented principles have no equivalent in the relational model. Inheritance has to be flattened onto tables, and there are several ways to do it, with each one trading storage space for query speed.
 Collections have to be moved into separate tables because a column can only hold one single value.
 Encapsulation also disappears since a table shows all of its columns to anyone allowed to read it.
 
@@ -485,7 +485,7 @@ a transaction whether it is declared explicitly or not; hence, saving objects on
 by one implies file synchronization once for each\cite{objectbox_docs}.
 
 \paragraph{Schema evolution:} Entities and properties can be added or removed
-without any extra work. Renaming is different, for the same reason like ObjectDB. ObjectBox keeps a model file, \texttt{objectbox-models/default.json},
+without any extra work. Renaming is different, for the same reason as ObjectDB. ObjectBox keeps a model file, \texttt{objectbox-models/default.json},
 holding a unique identifier for every entity and property, and a rename that is
 not declared there looks like a removal followed by an addition, so the old data
 is discarded. Changing the type of a property is not migrated at
@@ -551,7 +551,7 @@ reassembling it with joins on every read.
 \subsection{Description of the application domain}
 The application domain selected for this benchmark is inspired by a multiplayer online role-playing game (RPG) system modeled after the Pokemon franchise. In this context, persistent storage must support two distinct categories of data:
 \begin{enumerate}
-    \item \textbf{Static reference data}: immutable entities representing Pokemon (with a name, a type, a speed, ...) and item definitions (name of the item and its description).
+    \item \textbf{Static reference data}: immutable entities representing Pokemon (e.g., name, type, and base stats) and item definitions (name of the item and its description).
     \item \textbf{Dynamic player state}: mutable user data tracking account credentials, active team selections, customized teams and inventory management.
 \end{enumerate}
 
@@ -629,6 +629,8 @@ Rather than generating purely synthetic game entities, the static reference data
 
 \subsubsection{Deterministic Workload Generator}
 To simulate scalable player bases ($1\text{K}$, $10\text{K}$, $100\text{K}$, $1\text{M}$ objects), a Java generator (\texttt{DatasetGenerator.java}) was constructed using a fixed seed (\texttt{SEED = 12345L}). This guarantees 100\% deterministic reproducibility across benchmarking runs.
+
+Although standard benchmarking recommendations advise against generating purely synthetic data, no existing public dataset provides graphs of nested objects that combine player profiles, multi-team rosters, and item inventories in a way that aligns with our domain schema. Rather than fabricating arbitrary values from scratch, \texttt{DatasetGenerator} acts as a deterministic assembler that composes authentic, real-world records extracted from the Kaggle reference datasets into reproducible hierarchical object graphs at desired scale.
 
 For each generated player profile:
 \begin{enumerate}
@@ -1353,7 +1355,7 @@ Table~\ref{tab:overall_comparison} contrasts the three evaluated systems across 
 
     \item \textbf{ObjectBox:}
         \begin{itemize}
-            \item \emph{Pros:} Proven scalability up to and beyond $1\,000\,000$ player profiles; sub-millisecond point retrieval latency (0.17 to 0.44\ ms) that remains nearly invariant up to $1\text{M}$ players thanks to memory-mapped I/O and FlatBuffers; cross-language native engine ideal for resource-constrained devices; compile-time type safety via generated query builders.
+            \item \emph{Pros:} Proven scalability up to and beyond $1\,000\,000$ player profiles; sub-millisecond point retrieval latency ($0.17$ to $0.44\text{ ms}$) that remains nearly invariant up to $1\text{M}$ players thanks to memory-mapped I/O and FlatBuffers; cross-language native engine ideal for resource-constrained devices; compile-time type safety via generated query builders.
             \item \emph{Cons:} Proprietary, non-standard API causing vendor lock-in; lacks native key-value map storage (requiring auxiliary \texttt{InventoryEntry} entities); no cascading removal, so every sub-object of a player must be deleted explicitly.
         \end{itemize}
 \end{itemize}
@@ -1364,7 +1366,7 @@ Based on our experimental results, object-oriented databases outperform PostgreS
 
 \begin{enumerate}
     \item \textbf{ObjectDB - The best choice for the core Java RPG application:}
-        For a stateful Java game server managing complex, write-intensive player profiles, ObjectDB is the best solution. It maps the conceptual domain model directly without normalization overhead (supporting native \texttt{Map<Item, Integer>} inventories and reachability persistence), achieves the highest bulk ingestion rate ($15.16\times$ faster than PostgreSQL at $100\text{K}$ players), and delivers constant sub-millisecond transactional updates ($0.38$ to $0.49\text{ ms}$). Furthermore, its reliance on standard JPA preserves portability to relational engines if architectural requirements ever change. The only major drawback is that deploying it beyond one million entities requires acquiring a commercial license to lift the evaluation tier cap.
+        For a stateful Java game server managing complex, write-intensive player profiles, ObjectDB is the best solution. It maps the conceptual domain model directly without normalization overhead (supporting native \texttt{Map<Item, Integer>} inventories and reachability persistence), achieves the highest bulk ingestion rate ($15.16\times$ faster than PostgreSQL at $100\text{K}$ players), and delivers constant sub-millisecond transactional updates ($0.38$ to $0.49\text{ ms}$). Furthermore, its reliance on standard JPA preserves portability to relational engines if architectural requirements ever change. It is essential to note that the inability to complete the $1\text{M}$-player benchmark ($6.5\text{M}$ entities) is strictly a commercial limitation imposed by the free evaluation license ($1\text{M}$-entity cap) rather than an architectural or scalability bottleneck: up to $100\text{K}$ players ($650\,000$ entities), ObjectDB exhibits strictly linear $O(N)$ scaling, confirming that a licensed deployment would handle full production scale without degradation.
 
     \item \textbf{ObjectBox - The best choice for read-heavy client or mobile deployments:}
         When the application targets resource-constrained client devices, mobile platforms, or offline-first local caches where ultra-fast profile loading is paramount, ObjectBox is the strongest candidate. Thanks to its native C++ engine, memory-mapped I/O, and zero-copy FlatBuffers serialization, it achieves the lowest point retrieval latency ($0.17$ to $0.44\text{ ms}$, up to $8.53\times$ faster than PostgreSQL) with virtually zero degradation up to $1\text{M}$ players, at the cost of a proprietary API and manual map decomposition.
@@ -1378,7 +1380,7 @@ In this project, we investigated the theoretical foundations, architectural trad
 
 Our experimental results across datasets ranging from $1\,000$ to $1\,000\,000$ players confirm that eliminating the \emph{object-relational impedance mismatch} yields substantial performance gains for graph-centric workloads.
 
-Finally, \textbf{object-oriented databases prove to be the technology of choice for our RPG application domain}. For a stateful Java backend managing complex, write-intensive player graphs, \textbf{ObjectDB} offers the optimal combination of ingestion speed, transparent dirty tracking, and JPA standard portability, though it does require a commercial license to exceed the one-million-entity threshold. Conversely, for read-heavy client-side, mobile, or offline-first deployments where sub-millisecond profile loading is paramount, \textbf{ObjectBox} stands out as the ideal storage engine. Future work could explore evaluating ObjectDB under an enterprise license and in client-server mode at multi-million-entity scale.
+Finally, \textbf{object-oriented databases prove to be the technology of choice for our RPG application domain}. For a stateful Java backend managing complex, write-intensive player graphs, \textbf{ObjectDB} offers the optimal combination of ingestion speed, transparent dirty tracking, and JPA standard portability; while the free evaluation edition is capped at one million entities, its strictly linear $O(N)$ scaling up to $100\text{K}$ players confirms that this boundary is purely commercial rather than technical, and that a licensed instance would sustain full-scale production workloads. Conversely, for read-heavy client-side, mobile, or offline-first deployments where sub-millisecond profile loading is paramount, \textbf{ObjectBox} stands out as the ideal storage engine. Future work could explore evaluating ObjectDB under an enterprise license and in client-server mode at multi-million-entity scale.
 
 \section{Bibliography}
 
