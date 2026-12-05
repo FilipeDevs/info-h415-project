@@ -266,7 +266,7 @@ this project.
 
 \begin{table}[htbp]
     \centering
-    \begin{tabular}{|l|p{4.3cm}|p{4.3cm}|}
+    \begin{tabular}{|l|>{\raggedright\arraybackslash}p{4.3cm}|>{\raggedright\arraybackslash}p{4.3cm}|}
         \hline
         & \textbf{Relational}                  & \textbf{Object-oriented}                   \\
         \hline
@@ -628,7 +628,7 @@ Rather than generating purely synthetic game entities, the static reference data
 \end{itemize}
 
 \subsubsection{Deterministic Workload Generator}
-To simulate scalable player bases ($1\text{K}$, $10\text{K}$, $100\text{K}$, and $1\text{M}$ objects), a Java generator (\texttt{DatasetGenerator.java}) was constructed using a fixed seed (\texttt{SEED = 12345L}). This guarantees 100\% deterministic reproducibility across benchmarking runs.
+To simulate scalable player bases ($1\text{K}$, $10\text{K}$, $100\text{K}$, $1\text{M}$ objects), a Java generator (\texttt{DatasetGenerator.java}) was constructed using a fixed seed (\texttt{SEED = 12345L}). This guarantees 100\% deterministic reproducibility across benchmarking runs.
 
 For each generated player profile:
 \begin{enumerate}
@@ -673,10 +673,10 @@ All benchmarks were executed on a single workstation, in a single run of the ben
 
 \paragraph{Deployment of each system.} The three systems are deployed in the way they are meant to be used in practice, which is also the main architectural difference between them (Table~\ref{tab:deployment}). PostgreSQL runs as a separate server process inside a Docker container and is reached by the benchmark through a TCP connection on the loopback interface. ObjectDB and ObjectBox are embedded: they run inside the benchmark's own process and write directly to a local file or directory. As a consequence, the PostgreSQL measurements include the cost of the client-server round-trip, whereas the embedded systems pay no communication cost at all. This is not a bias of the protocol but one of the properties under study: an application using PostgreSQL pays this cost too.
 
-\begin{table}[H]
+\begin{table}[ht]
     \centering
     \small
-    \begin{tabularx}{\textwidth}{>{\RaggedRight\bfseries}p{3.0cm} L L L}
+    \begin{tabularx}{\textwidth}{>{\RaggedRight\bfseries}p{2.6cm} L L L}
         \toprule
         \textbf{Setting}        & \textbf{PostgreSQL}                                                      & \textbf{ObjectDB}                                                     & \textbf{ObjectBox}                                                          \\
         \midrule
@@ -1301,7 +1301,7 @@ Performance test results from our benchmarks demonstrate that, \textbf{for our R
 
 Table~\ref{tab:overall_comparison} contrasts the three evaluated systems across their core architectural, modeling, and empirical performance dimensions.
 
-\begin{table}[h]
+\begin{table}[ht]
     \centering
     \small
     \begin{tabularx}{\textwidth}{>{\RaggedRight\bfseries}p{3.1cm} L L L}
