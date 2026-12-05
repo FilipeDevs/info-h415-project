@@ -1,6 +1,6 @@
 # Organisation présentation
 
-- Introduction : 30 sec
+- Introduction + Outline : 1 min : Filipe
 - Foundations of Object-Oriented Databases : 5 min : Filipe
 - ObjectDB : 5 min : Filipe et Ethan
 - ObjectBox : 5 min : Amine et Martin
