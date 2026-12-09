@@ -20,3 +20,6 @@ main.pdf
 .vscode
 build
 objectbox-models/*.bak
+
+# Personal working folder (builds, notes), never committed
+local/
