@@ -1,7 +1,11 @@
 \documentclass{beamer}
 \input{FrontMatter/preamble.tex}
 \usetheme{ULB}
-\usetikzlibrary{positioning, arrows.meta, fit, backgrounds}
+\usetikzlibrary{positioning, arrows.meta, fit, backgrounds, shapes.geometric}
+\usepackage{listings}
+\lstset{basicstyle=\ttfamily\scriptsize, keywordstyle=\color{blue_hl_bg_2}\bfseries,
+    commentstyle=\color{gray}\itshape, stringstyle=\color{red!60!black},
+    showstringspaces=false, columns=fullflexible, keepspaces=true}
 
 \setcounter{FootlineChoice}{1}
 
@@ -28,14 +32,15 @@ and ObjectBox}
 \end{frame}
 
 \begin{frame}{Introduction}
-    \begin{block}{Context}
-        Applications are written with \textbf{objects}, but data mostly ends up in \textbf{relational tables}.
-        What if we stored the objects directly?
+    \begin{block}{Why this theme?}
+        Most applications are written in \textbf{object-oriented languages}, but store their data
+        in \textbf{relational databases}.\\
+        $\rightarrow$ Do object databases \textbf{perform better}?
     \end{block}
 
     \vspace{0.4em}
-    \textbf{Goal:} evaluate whether \textbf{object-oriented databases} are the technology of choice
-    for our application, compared to a relational baseline.
+    \textbf{Our project:} compare two of them, \textbf{ObjectDB} and \textbf{ObjectBox},
+    with a classic relational database, \textbf{PostgreSQL}.
 
     \vspace{0.6em}
     \begin{center}
@@ -59,8 +64,8 @@ and ObjectBox}
     \end{center}
 
     \vspace{0.4em}
-    \textbf{How:} datasets from \textbf{1K to 1M players}; measure inserting players, loading a profile,
-    updating it, searching across all players and deleting an account.
+    \textbf{How:} run the same application on all three, from \textbf{1K to 1M players}, and measure
+    adding players, loading a profile, updating it, searching and deleting.
 \end{frame}
 
 \begin{frame}{Outline}
@@ -327,7 +332,133 @@ and ObjectBox}
     \vfill
 \end{frame}
 
-\begin{frame}{ObjectDB}
+% ====================================================================
+% ObjectDB, first half (Filipe): overview, data model & API, identity & loading
+% ====================================================================
+
+\begin{frame}{ObjectDB: Overview}
+    \small
+    \begin{block}{What it is}
+        \begin{itemize}
+            \item Commercial object database in \textbf{Java}, shipped as a \textbf{single JAR}
+            \item Stores Java objects \textbf{as they are}
+            \item Uses the standard \textbf{JPA} API (JDO in older versions)\\
+                  $\Rightarrow$ JPA in the code, but \textbf{no relational engine underneath}
+        \end{itemize}
+    \end{block}
+
+    \textbf{Two deployment modes}
+    \begin{center}
+        \begin{tikzpicture}[
+                font=\scriptsize,
+                comp/.style={draw, rounded corners, align=center, minimum width=1.6cm,
+                minimum height=0.6cm, inner sep=2pt},
+                app/.style={comp, fill=blue_hl_bg_1!50},
+                odb/.style={comp, fill=blue_hl_bg_2, text=white},
+                file/.style={cylinder, shape border rotate=90, draw, aspect=0.25,
+                minimum width=1.1cm, minimum height=0.7cm, fill=gray!15, align=center},
+                arr/.style={-{Stealth[length=1.6mm]}, thick}
+            ]
+            % embedded
+            \node[app] (a1) at (0,0)     {Application};
+            \node[odb] (o1) at (0,-0.75) {ObjectDB};
+            \begin{scope}[on background layer]
+                \node[draw, dashed, rounded corners, inner sep=3pt, fit=(a1)(o1),
+                label={[font=\scriptsize\itshape]left:one JVM}] (jvm) {};
+            \end{scope}
+            \node[file] (f1) at (1.9,-0.75) {\texttt{.odb}};
+            \draw[arr] (o1) -- (f1);
+            \node[font=\scriptsize\bfseries] at (0.8,-1.5) {Embedded \textcolor{blue_hl_bg_2}{(our choice)}};
+
+            % client-server
+            \node[app] (a2) at (3.9,0)     {Application};
+            \node[odb] (o2) at (6.6,0)     {ObjectDB\\server};
+            \node[file] (f2) at (6.6,-0.95) {\texttt{.odb}};
+            \draw[arr] (a2) -- node[above, font=\scriptsize\itshape] {TCP/IP} (o2);
+            \draw[arr] (o2) -- (f2);
+            \node[font=\scriptsize\bfseries] at (5.2,-1.5) {Client-server};
+        \end{tikzpicture}
+    \end{center}
+
+    \textbf{Why embedded:} faster, and a fair comparison with ObjectBox (also embedded).
+\end{frame}
+
+\begin{frame}[fragile]{ObjectDB: Data Model and API}
+    \small
+    {\footnotesize\itshape\color{gray!70!black} Our app: a player has teams of Pokémon and an inventory of items.}
+    \begin{itemize}
+        \item \texttt{@Entity}: stored object with its \textbf{own identity}
+              {\footnotesize (\texttt{Player}, \texttt{Team})}
+        \item \texttt{@Embeddable}: stored \textbf{inside its owner}, no existence of its own
+              {\footnotesize (\texttt{Pokemon}, \texttt{Item})}
+        \item Collections and maps are plain Java fields $\Rightarrow$ \textbf{complex objects}
+        \item All through an \texttt{EntityManager}: a change is a \textbf{plain assignment}
+    \end{itemize}
+
+    \vspace{0.2em}
+\begin{lstlisting}[language=Java]
+@Entity
+public class Player {
+    @Id private String playername;
+    private String passwordHash;
+    @OneToMany(cascade = CascadeType.ALL) private List<Team> teams;
+}
+
+em.getTransaction().begin();
+em.persist(player);                                // store
+Player found = em.find(Player.class, "Player_12"); // read
+found.setPasswordHash(newHash);                    // no save call
+em.getTransaction().commit();
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}{ObjectDB: Object Identity and Loading}
+    \small
+    \begin{block}{Identity}
+        \begin{itemize}
+            \item ID \textbf{generated by ObjectDB}: no primary key needed
+            \item \texttt{@Id}: chosen field as key, \textbf{cannot change} (we use \texttt{playername})
+            \item \texttt{@GeneratedValue}: sequential 64-bit, \textbf{never reused}
+        \end{itemize}
+    \end{block}
+
+    \begin{columns}[c]
+        \begin{column}{0.54\textwidth}
+            \begin{block}{Loading}
+                \begin{itemize}
+                    \item Single references: \textbf{immediately}
+                    \item Collections \& maps: \textbf{on first access}, \textbf{hollow} until then (key only)
+                    \item Only while the \texttt{EntityManager} is open
+                \end{itemize}
+            \end{block}
+        \end{column}
+        \begin{column}{0.42\textwidth}
+            \centering
+            \begin{tikzpicture}[
+                    font=\scriptsize,
+                    obj/.style={draw, rounded corners, align=center, inner sep=2pt,
+                    minimum width=1.5cm, minimum height=0.5cm},
+                    loaded/.style={obj, fill=blue_hl_bg_1!50},
+                    hollow/.style={obj, dashed, text=gray!70!black},
+                    root/.style={obj, fill=blue_hl_bg_2, text=white},
+                    arr/.style={-{Stealth[length=1.6mm]}, thick},
+                    lazy/.style={-{Stealth[length=1.6mm]}, thick, dashed, gray}
+                ]
+                \node[root]   (p)   at (0,0)     {\texttt{Player}};
+                \node[loaded] (ct)  at (0,-0.8)  {\texttt{currentTeam}};
+                \node[hollow] (ts)  at (0,-1.6)  {\texttt{teams}};
+                \node[hollow] (inv) at (0,-2.4)  {\texttt{inventory}};
+                \draw[arr]  (p) -- (ct);
+                \draw[lazy] (p.west) to[out=200, in=160, looseness=1.4] (ts.west);
+                \draw[lazy] (p.east) to[out=-20, in=20, looseness=1.4] (inv.east);
+                \node[anchor=west, font=\scriptsize\itshape, text=blue_hl_bg_2] at (ct.east) {loaded};
+                \node[anchor=north, font=\scriptsize\itshape, text=gray!70!black] at (inv.south) {hollow until used};
+            \end{tikzpicture}
+        \end{column}
+    \end{columns}
+
+    \vspace{0.2em}
+    $\Rightarrow$ How much is read depends on \textbf{what the application touches}.
 \end{frame}
 
 \begin{frame}{ObjectDB: Storage, Indexing \& Caching}
