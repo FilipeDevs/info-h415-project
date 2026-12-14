@@ -460,7 +460,184 @@ em.getTransaction().commit();
     \end{columns}
 \end{frame}
 
-\begin{frame}{ObjectBox}
+% ====================================================================
+% ObjectBox (~5 min): overview, data model & API, identity & queries,
+% storage & transactions, schema evolution & trade-offs
+% ====================================================================
+
+\begin{frame}{ObjectBox: Overview}
+    \small
+    \begin{block}{What it is}
+        \begin{itemize}
+            \item Embedded object database built around a \textbf{native core} (C/C++)
+            \item Bindings for \textbf{Java/Kotlin}, C/C++, Swift, Dart, Go, Python
+            \item Made for apps running \textbf{on the device} (mobile, embedded)\\
+                  $\Rightarrow$ aims for \textbf{speed and small size}, not for a standard
+        \end{itemize}
+    \end{block}
+
+    \textbf{One deployment mode only}
+    \begin{center}
+        \begin{tikzpicture}[
+                font=\scriptsize,
+                comp/.style={draw, rounded corners, align=center, minimum width=1.6cm,
+                minimum height=0.6cm, inner sep=2pt},
+                app/.style={comp, fill=blue_hl_bg_1!50},
+                obx/.style={comp, fill=blue_hl_bg_2, text=white},
+                file/.style={cylinder, shape border rotate=90, draw, aspect=0.25,
+                minimum width=1.1cm, minimum height=0.7cm, fill=gray!15, align=center},
+                arr/.style={-{Stealth[length=1.6mm]}, thick}
+            ]
+            \node[app] (a1) at (0,0)     {Application};
+            \node[obx] (o1) at (0,-0.75) {ObjectBox};
+            \begin{scope}[on background layer]
+                \node[draw, dashed, rounded corners, inner sep=3pt, fit=(a1)(o1),
+                label={[font=\scriptsize\itshape]left:one process}] (proc) {};
+            \end{scope}
+            \node[file] (f1) at (1.9,-0.75) {store\\[-2pt]\texttt{dir/}};
+            \draw[arr] (o1) -- (f1);
+            \node[font=\scriptsize\bfseries] at (0.8,-1.5) {Embedded};
+
+            \node[app] (a2) at (6.0,-0.75) {Other\\process};
+            \draw[thick, dashed, red!60!black, -{Stealth[length=1.6mm]}] (a2.west) --
+                node[above, font=\scriptsize\itshape] {no network port}
+                node[font=\large\bfseries] {$\times$} (f1.east);
+            \node[font=\scriptsize\bfseries, red!60!black] at (4.5,-1.5) {cannot share the store};
+        \end{tikzpicture}
+    \end{center}
+
+    \textbf{Same setting as ObjectDB embedded:} the database lives inside our benchmark's JVM.
+\end{frame}
+
+\begin{frame}[fragile]{ObjectBox: Data Model and API}
+    \small
+    \begin{itemize}
+        \item \texttt{@Entity}: ObjectBox's \textbf{own} annotations, processed \textbf{at compile time}
+              $\Rightarrow$ generated code, schema fixed at build
+        \item One \texttt{Box} per class: \texttt{put} / \texttt{get} / \texttt{remove}
+        \item Changing a Java object does \textbf{not} change the database: \textbf{write it back}
+    \end{itemize}
+\begin{lstlisting}[language=Java]
+@Entity
+public class Player {
+    @Id private long id;
+    @Index private String playername;
+    private ToMany<Team> teams;
+}
+Box<Player> playerBox = store.boxFor(Player.class);
+playerBox.put(player);                        // store, assigns the id
+Player found = playerBox.get(player.getId()); // read
+found.setPasswordHash(newHash);
+playerBox.put(found);                         // must write back
+\end{lstlisting}
+    {\footnotesize\itshape\color{gray!70!black} Our app: no Java maps $\Rightarrow$ the inventory becomes
+    \texttt{InventoryEntry} entities (\texttt{ToOne<Item>} + quantity).}
+\end{frame}
+
+\begin{frame}[fragile]{ObjectBox: Identity, Relations and Queries}
+    \small
+    \begin{columns}[T]
+        \begin{column}{0.54\textwidth}
+            \begin{block}{Identity}
+                \begin{itemize}
+                    \item Mandatory \texttt{long} id
+                    \item \texttt{id = 0} $\Rightarrow$ new object, next free number
+                    \item Ids of deleted objects \textbf{can be reused}\\
+                          {\footnotesize (opposite of ObjectDB)}
+                \end{itemize}
+            \end{block}
+        \end{column}
+        \begin{column}{0.42\textwidth}
+            \begin{block}{Relations}
+                \begin{itemize}
+                    \item \texttt{ToOne<T>}: stores the target's id
+                    \item \texttt{ToMany<T>}: several targets
+                    \item Both \textbf{lazy}: fetched on first access
+                \end{itemize}
+            \end{block}
+        \end{column}
+    \end{columns}
+
+    \vspace{0.3em}
+    \textbf{Queries:} no SQL, no JPQL $\rightarrow$ a \textbf{typed builder} in Java, using generated property constants
+\begin{lstlisting}[language=Java]
+Player player = playerBox
+        .query(Player_.playername.equal("Player_12"))
+        .build()
+        .findFirst();
+\end{lstlisting}
+
+    \begin{columns}[T]
+        \begin{column}{0.48\textwidth}
+            \textcolor{blue_hl_bg_2}{\textbf{+}} mistakes caught \textbf{by the compiler}
+        \end{column}
+        \begin{column}{0.48\textwidth}
+            \textcolor{red!60!black}{\textbf{--}} queries \textbf{cannot be moved} to another DB
+        \end{column}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{ObjectBox: Storage, Indexing \& Transactions}
+    \small
+    \begin{columns}[T]
+        \begin{column}{0.48\textwidth}
+            \begin{block}{Storage \& Indexing}
+                \begin{itemize}
+                    \item A \textbf{directory}, \textbf{memory-mapped}: the OS page cache does the caching
+                    \item Copy-on-write, \textbf{B+tree} indexes
+                    \item \textbf{FlatBuffers}: read a field without decoding the object
+                    \item Size limit \textbf{1 GB} by default (configurable)
+                    \item \texttt{@Index} on strings is \textbf{hashed} $\Rightarrow$ equality only
+                \end{itemize}
+            \end{block}
+        \end{column}
+
+        \begin{column}{0.48\textwidth}
+            \begin{block}{Transactions (MVCC)}
+                \begin{itemize}
+                    \item Readers see a \textbf{snapshot}, never blocked
+                    \item Many readers, \textbf{one writer}
+                    \item Every operation is a transaction
+                \end{itemize}
+            \end{block}
+            \begin{alertblock}{Consequence}
+                Saving \textbf{one by one} $\Rightarrow$ one file sync \textbf{each}.
+            \end{alertblock}
+        \end{column}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{ObjectBox: Schema Evolution \& Trade-offs}
+    \small
+    \begin{block}{Schema Evolution}
+        \begin{itemize}
+            \item Adding or removing entities and properties: \textbf{automatic}.
+            \item \texttt{objectbox-models/default.json}: a \textbf{unique id} per entity and property.
+            \item Undeclared \textbf{rename} = remove + add; \textbf{type changes not migrated}.
+        \end{itemize}
+    \end{block}
+
+    \begin{columns}[T]
+        \begin{column}{0.48\textwidth}
+            \begin{block}{Strengths}
+                \begin{itemize}
+                    \item \textbf{Fast and small}, many platforms and languages.
+                    \item Errors caught \textbf{at compile time}.
+                    \item Java binding under \textbf{Apache 2.0}.
+                \end{itemize}
+            \end{block}
+        \end{column}
+
+        \begin{column}{0.48\textwidth}
+            \begin{alertblock}{Limitations}
+                \begin{itemize}
+                    \item \textbf{Nothing standard:} moving away means a rewrite.
+                    \item Schema fixed at build, size limit to set.
+                    \item Native core is prebuilt; \textbf{sync is a paid product}.
+                \end{itemize}
+            \end{alertblock}
+        \end{column}
+    \end{columns}
 \end{frame}
 
 \begin{frame}{PostgreSQL (Baseline)}
