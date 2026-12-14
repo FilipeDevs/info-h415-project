@@ -3,6 +3,21 @@
 \usetheme{ULB}
 \usetikzlibrary{positioning, arrows.meta, fit, backgrounds, shapes.geometric}
 \usepackage{listings}
+\usepackage{booktabs}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepgfplotslibrary{groupplots}
+% Same series colors as the report's plots
+\colorlet{pgcol}{blue!75!black}
+\colorlet{odbcol}{teal!80!black}
+\colorlet{obxcol}{orange!85!black}
+% Custom pgfplots axis styles fail with this MiKTeX pgf/pgfplots pair
+% ("unknown key /tikz/xmode"), so axis options are written out in each plot.
+\tikzset{
+    pg/.style={color=pgcol, mark=square*, thick, mark size=1.8pt},
+    odb/.style={color=odbcol, mark=*, thick, mark size=1.8pt},
+    obx/.style={color=obxcol, mark=triangle*, thick, mark size=1.8pt}
+}
 \lstset{basicstyle=\ttfamily\scriptsize, keywordstyle=\color{blue_hl_bg_2}\bfseries,
     commentstyle=\color{gray}\itshape, stringstyle=\color{red!60!black},
     showstringspaces=false, columns=fullflexible, keepspaces=true}
@@ -640,7 +655,59 @@ Player player = playerBox
     \end{columns}
 \end{frame}
 
+% ====================================================================
+% PostgreSQL baseline (~1 min)
+% ====================================================================
+
 \begin{frame}{PostgreSQL (Baseline)}
+    \small
+    \textbf{Why it:} the reference open-source relational DBMS, mature, with a full cost-based
+    planner $\Rightarrow$ a \textbf{serious} baseline.
+
+    \begin{columns}[T]
+        \begin{column}{0.48\textwidth}
+            \begin{block}{How it works}
+                \begin{itemize}
+                    \item \textbf{Client-server}: every call goes through a socket
+                    \item \textbf{MVCC}: updates write a new row version
+                    \item B-tree indexes by default
+                \end{itemize}
+            \end{block}
+        \end{column}
+        \begin{column}{0.48\textwidth}
+            \begin{block}{Writing}
+                \begin{itemize}
+                    \item Write-ahead log, \textbf{one disk sync per commit}
+                    \item $\Rightarrow$ we insert \textbf{in batches} {\footnotesize (\texttt{reWriteBatchedInserts})}
+                \end{itemize}
+            \end{block}
+        \end{column}
+    \end{columns}
+
+    \begin{center}
+        \begin{tikzpicture}[
+                font=\scriptsize,
+                obj/.style={draw, rounded corners, align=center, inner sep=2pt,
+                minimum width=1.4cm, minimum height=0.5cm, fill=blue_hl_bg_1!40},
+                tbl/.style={draw, inner sep=2pt, font=\scriptsize\ttfamily, fill=gray!15},
+                arr/.style={-{Stealth[length=1.6mm]}, thick},
+                match/.style={dashed, gray!70!black}
+            ]
+            \node[obj] (p) at (0,0) {\texttt{Player}\\[-2pt]{\tiny teams, inventory}};
+            \node[tbl] (t1) at (3.6, 0.55) {players};
+            \node[tbl] (t2) at (5.6, 0.55) {teams};
+            \node[tbl] (t3) at (5.9,-0.55) {team\_members};
+            \node[tbl] (t4) at (3.6,-0.55) {item\_player};
+            \draw[arr] (p.east) -- node[above, font=\scriptsize\itshape] {split} (2.7,0);
+            \draw[match] (t1) -- (t2);
+            \draw[match] (t2) -- (t3);
+            \draw[match] (t1) -- (t4);
+            \node[font=\scriptsize\itshape] at (4.75,-1.05) {rebuilt with joins on every read};
+        \end{tikzpicture}
+    \end{center}
+
+    \textcolor{red!60!black}{\textbf{Weak spot for our app:}} a nested player profile is
+    \textbf{split across tables} and \textbf{reassembled with joins}.
 \end{frame}
 
 \begin{frame}
@@ -766,19 +833,278 @@ Player player = playerBox
 \begin{frame}{Experimentation and benchmarking protocol}
 \end{frame}
 
-\begin{frame}{Result and comparative analysis}
+% ====================================================================
+% Results and comparative analysis (~5 min): overview, insertion,
+% point operations, searches, why the gaps
+% ====================================================================
+
+\begin{frame}{Results: Overview}
+    \small
+    Average time in ms over the 5 measured runs. \textbf{Bold} = fastest at that size.
+
+    \begin{center}
+        \scriptsize
+        \setlength{\tabcolsep}{4pt}
+        \resizebox{\linewidth}{!}{%
+        \begin{tabular}{l rrr rr}
+            \toprule
+            & \multicolumn{3}{c}{\textbf{100K players}} & \multicolumn{2}{c}{\textbf{1M players}} \\
+            \cmidrule(lr){2-4}\cmidrule(lr){5-6}
+            \textbf{Operation} & \textcolor{pgcol}{\textbf{PostgreSQL}} & \textcolor{odbcol}{\textbf{ObjectDB}} & \textcolor{obxcol}{\textbf{ObjectBox}}
+                               & \textcolor{pgcol}{\textbf{PostgreSQL}} & \textcolor{obxcol}{\textbf{ObjectBox}} \\
+            \midrule
+            Insert all players & 54\,971 & \textbf{3\,626} & 19\,908 & 597\,849 & \textbf{307\,504} \\
+            GET one profile    & 1.52 & 0.70 & \textbf{0.44} & 1.51 & \textbf{0.35} \\
+            UPDATE password    & 1.77 & 0.47 & \textbf{0.43} & 1.88 & \textbf{0.85} \\
+            DELETE one player  & 4.19 & \textbf{0.49} & 1.40 & 4.26 & \textbf{1.95} \\
+            SEARCH\_LEG        & \textbf{52.67} & 261.33 & 141.63 & \textbf{379.34} & 1\,496.36 \\
+            SEARCH\_ACT        & \textbf{36.99} & 73.97 & 97.37 & \textbf{270.72} & 1\,032.26 \\
+            \bottomrule
+        \end{tabular}}
+    \end{center}
+
+    \begin{itemize}
+        \item \textbf{One player at a time: object DBs win}. Inserts up to $15\times$ faster (ObjectDB),
+              reads and updates $2\times$ to $8.5\times$.
+        \item \textbf{Searches across all players: PostgreSQL wins} once the data grows.
+        \item \textbf{No ObjectDB at 1M}: free edition capped at 1M entities ($\approx$ 6.5M needed).
+    \end{itemize}
 \end{frame}
 
-\begin{frame}{Overall Assessment: Pro and Cons}
+\begin{frame}{Results: Bulk Insertion}
+    \small
+    \begin{columns}[c]
+        \begin{column}{0.52\textwidth}
+            \begin{tikzpicture}
+                \begin{axis}[xmode=log, xtick={1000,10000,100000,1000000}, xticklabels={1K,10K,100K,1M},
+                    grid=major, major grid style={line width=.2pt, draw=gray!30},
+                    tick label style={font=\tiny}, label style={font=\scriptsize},
+                    title style={font=\scriptsize\bfseries}, legend style={font=\tiny, draw=gray!50},
+                    width=\linewidth, height=5.2cm, ymode=log,
+                        title={Insert all players (log-log)}, xlabel={Players}, ylabel={Time (ms)},
+                        ymin=20, ymax=1.5e6, legend pos=south east]
+                    \addplot[pg]  coordinates {(1000,454.24) (10000,4828.68) (100000,54970.87) (1000000,597849.02)};
+                    \addlegendentry{PostgreSQL}
+                    \addplot[odb] coordinates {(1000,47.50) (10000,402.68) (100000,3625.50)};
+                    \addlegendentry{ObjectDB}
+                    \addplot[obx] coordinates {(1000,356.94) (10000,2218.64) (100000,19908.30) (1000000,307503.88)};
+                    \addlegendentry{ObjectBox}
+                \end{axis}
+            \end{tikzpicture}
+        \end{column}
+        \begin{column}{0.46\textwidth}
+            \begin{itemize}
+                \item All three grow \textbf{linearly} with $N$ (parallel lines)
+                \item \textcolor{odbcol}{\textbf{ObjectDB}}: fastest, \textbf{$9.6\times$ to $15.2\times$} PostgreSQL\\
+                      {\footnotesize $\approx$ 27\,600 players/s at 100K}
+                \item \textcolor{obxcol}{\textbf{ObjectBox}}: $1.3\times$ to $2.8\times$ PostgreSQL,
+                      but \textbf{$5.5\times$ to $7.5\times$ slower} than ObjectDB
+                \item \textcolor{pgcol}{\textbf{PostgreSQL}}: $\approx$ 1\,700 players/s at 1M, \textbf{10 min} for 1M players
+            \end{itemize}
+        \end{column}
+    \end{columns}
+
+    \vspace{0.3em}
+    \begin{block}{Why}
+        \footnotesize
+        PostgreSQL splits every player into \textbf{4 tables} and checks foreign keys.
+        ObjectDB saves the whole graph \textbf{by reachability}, with \texttt{Pokemon}/\texttt{Item} embedded.
+        ObjectBox must also write separate \texttt{InventoryEntry} objects (no maps).
+    \end{block}
+\end{frame}
+
+\begin{frame}{Results: GET, UPDATE, DELETE}
+    \small
+    \begin{center}
+        \begin{tikzpicture}
+            \begin{groupplot}[group style={group size=3 by 1, horizontal sep=0.9cm},
+                    xmode=log, xtick={1000,10000,100000,1000000}, xticklabels={1K,10K,100K,1M},
+                    grid=major, major grid style={line width=.2pt, draw=gray!30},
+                    tick label style={font=\tiny}, label style={font=\scriptsize},
+                    title style={font=\scriptsize\bfseries}, legend style={font=\tiny, draw=gray!50},
+                    width=4.3cm, height=3.4cm, ymin=0]
+                \nextgroupplot[title={GET}, ylabel={Time (ms)}, ymax=2.2,
+                    legend to name=pointlegend, legend columns=3]
+                    \addplot[pg]  coordinates {(1000,1.73) (10000,1.45) (100000,1.52) (1000000,1.51)};
+                    \addlegendentry{PostgreSQL}
+                    \addplot[odb] coordinates {(1000,0.65) (10000,0.51) (100000,0.70)};
+                    \addlegendentry{ObjectDB}
+                    \addplot[obx] coordinates {(1000,0.24) (10000,0.17) (100000,0.44) (1000000,0.35)};
+                    \addlegendentry{ObjectBox}
+                \nextgroupplot[title={UPDATE}, ymax=2.2]
+                    \addplot[pg]  coordinates {(1000,1.79) (10000,1.84) (100000,1.77) (1000000,1.88)};
+                    \addplot[odb] coordinates {(1000,0.49) (10000,0.38) (100000,0.47)};
+                    \addplot[obx] coordinates {(1000,0.42) (10000,0.52) (100000,0.43) (1000000,0.85)};
+                \nextgroupplot[title={DELETE}, ymax=5]
+                    \addplot[pg]  coordinates {(1000,4.65) (10000,4.33) (100000,4.19) (1000000,4.26)};
+                    \addplot[odb] coordinates {(1000,0.66) (10000,0.39) (100000,0.49)};
+                    \addplot[obx] coordinates {(1000,1.07) (10000,1.21) (100000,1.40) (1000000,1.95)};
+            \end{groupplot}
+        \end{tikzpicture}\\[-0.2em]
+        \pgfplotslegendfromname{pointlegend}
+    \end{center}
+
+    \begin{itemize}
+        \item \textbf{Almost flat from 1K to 1M}: indexes keep one lookup cheap
+        \item \textcolor{obxcol}{\textbf{GET}}: ObjectBox fastest, \textbf{0.17--0.44\,ms} ($3.5\times$ to $8.5\times$ PostgreSQL)
+        \item \textcolor{odbcol}{\textbf{DELETE}}: ObjectDB fastest (one cascading \texttt{em.remove()});
+              ObjectBox deletes $\approx$ 37 objects by hand
+        \item \textcolor{pgcol}{\textbf{PostgreSQL}}: 1.5 to 4\,ms floor, socket round-trip + joins or 4 \texttt{DELETE}s
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Results: Searches Across All Players}
+    \small
+    {\footnotesize \texttt{SEARCH\_LEG}: players owning a legendary Pokémon in \textbf{any team} \hfill
+    \texttt{SEARCH\_ACT}: same, \textbf{active team only}}
+
+    \begin{center}
+        \begin{tikzpicture}
+            \begin{groupplot}[group style={group size=2 by 1, horizontal sep=1.1cm},
+                    xmode=log, xtick={1000,10000,100000,1000000}, xticklabels={1K,10K,100K,1M},
+                    grid=major, major grid style={line width=.2pt, draw=gray!30},
+                    tick label style={font=\tiny}, label style={font=\scriptsize},
+                    title style={font=\scriptsize\bfseries}, legend style={font=\tiny, draw=gray!50},
+                    width=5.4cm, height=3.6cm, ymode=log, ymin=0.5, ymax=2500]
+                \nextgroupplot[title={SEARCH\_LEG (log-log)}, ylabel={Time (ms)},
+                    legend to name=searchlegend, legend columns=3]
+                    \addplot[pg]  coordinates {(1000,1.77) (10000,9.31) (100000,52.67) (1000000,379.34)};
+                    \addlegendentry{PostgreSQL}
+                    \addplot[odb] coordinates {(1000,5.30) (10000,31.20) (100000,261.33)};
+                    \addlegendentry{ObjectDB}
+                    \addplot[obx] coordinates {(1000,1.12) (10000,13.81) (100000,141.63) (1000000,1496.36)};
+                    \addlegendentry{ObjectBox}
+                \nextgroupplot[title={SEARCH\_ACT (log-log)}]
+                    \addplot[pg]  coordinates {(1000,2.08) (10000,13.19) (100000,36.99) (1000000,270.72)};
+                    \addplot[odb] coordinates {(1000,1.60) (10000,6.77) (100000,73.97)};
+                    \addplot[obx] coordinates {(1000,0.69) (10000,9.00) (100000,97.37) (1000000,1032.26)};
+            \end{groupplot}
+        \end{tikzpicture}\\[-0.2em]
+        \pgfplotslegendfromname{searchlegend}
+    \end{center}
+
+    \begin{itemize}
+        \item Small data: ObjectBox fastest at 1K (up to $3\times$ PostgreSQL)
+        \item \textbf{From 100K on, PostgreSQL wins}: $\approx 4\times$ faster than ObjectBox at 1M
+        \item Object DBs follow links \textbf{player by player} (36.75M objects at 1M);
+              PostgreSQL runs \textbf{set-oriented joins}
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Results: What Explains the Gaps}
+    \small
+    \begin{columns}[T]
+        \begin{column}{0.32\textwidth}
+            \begin{block}{\textcolor{pgcol}{PostgreSQL}}
+                \footnotesize
+                \begin{itemize}
+                    \item Impedance mismatch: 4 tables per player\\
+                          $\Rightarrow$ 55\,s vs.\ 3.6\,s (ObjectDB) to insert 100K
+                    \item Socket round-trip on every call
+                    \item[\textcolor{blue_hl_bg_2}{+}] Best at \textbf{large searches}, \textbf{no size limit}
+                \end{itemize}
+            \end{block}
+        \end{column}
+        \begin{column}{0.32\textwidth}
+            \begin{block}{\textcolor{odbcol}{ObjectDB}}
+                \footnotesize
+                \begin{itemize}
+                    \item Closest to the domain model: maps and lists stored \textbf{as they are}
+                    \item[\textcolor{blue_hl_bg_2}{+}] \textbf{Best inserts} and deletes, cascades for free
+                    \item[\textcolor{red!60!black}{--}] \textbf{Stops before 1M players} (licence limit)
+                \end{itemize}
+            \end{block}
+        \end{column}
+        \begin{column}{0.32\textwidth}
+            \begin{block}{\textcolor{obxcol}{ObjectBox}}
+                \footnotesize
+                \begin{itemize}
+                    \item Native core, memory-mapped FlatBuffers
+                    \item[\textcolor{blue_hl_bg_2}{+}] \textbf{Best reads}, sub-ms up to 1M
+                    \item[\textcolor{red!60!black}{--}] No maps, no cascades $\Rightarrow$ more objects to write and delete
+                    \item[\textcolor{red!60!black}{--}] Slowest large searches
+                \end{itemize}
+            \end{block}
+        \end{column}
+    \end{columns}
+
+    \vspace{0.5em}
+    \begin{center}
+        \textbf{One player at a time $\Rightarrow$ object databases. All players at once $\Rightarrow$ PostgreSQL.}
+    \end{center}
+\end{frame}
+
+% ====================================================================
+% Overall assessment (~2 min): what the benchmark does not show,
+% then which system to pick for what
+% ====================================================================
+
+\begin{frame}{Overall Assessment: Pros and Cons}
+    \small
+    Speed is only part of the choice. What else separates the three systems:
+
+    \vspace{0.3em}
+    \begin{center}
+        \scriptsize
+        \renewcommand{\arraystretch}{1.25}
+        \begin{tabularx}{\linewidth}{>{\bfseries}l
+                >{\raggedright\arraybackslash}X
+                >{\raggedright\arraybackslash}X
+                >{\raggedright\arraybackslash}X}
+            \toprule
+            & \textcolor{pgcol}{\textbf{PostgreSQL}} & \textcolor{odbcol}{\textbf{ObjectDB}} & \textcolor{obxcol}{\textbf{ObjectBox}} \\
+            \midrule
+            Data model   & 3NF tables, \textcolor{red!60!black}{high mismatch}
+                         & Java objects as they are, \textcolor{blue_hl_bg_2}{no mismatch}
+                         & \texttt{ToOne}/\texttt{ToMany}, small mismatch (no maps) \\
+            API          & \textcolor{blue_hl_bg_2}{Standard SQL / JDBC}
+                         & \textcolor{blue_hl_bg_2}{Standard JPA / JPQL}
+                         & \textcolor{red!60!black}{Own API}, typed query builder \\
+            Access       & \textcolor{blue_hl_bg_2}{Many processes and users} (client-server)
+                         & One process (embedded, file lock)
+                         & One process, one writer \\
+            1M players   & \textcolor{blue_hl_bg_2}{Completed}
+                         & \textcolor{red!60!black}{Blocked} by the free licence
+                         & \textcolor{blue_hl_bg_2}{Completed} \\
+            Schema change & Explicit SQL migrations
+                         & Automatic, config for renames
+                         & Automatic, model file for renames \\
+            Licence      & Open source
+                         & \textcolor{red!60!black}{Commercial}, limited free tier
+                         & Java binding Apache 2.0, paid sync \\
+            \bottomrule
+        \end{tabularx}
+    \end{center}
+\end{frame}
+
+\begin{frame}{Overall Assessment: Which One to Use}
+    \small
+    \begin{block}{\textcolor{odbcol}{ObjectDB}: a Java game server}
+        Write-heavy player profiles, stored as they are: fastest inserts ($15\times$ PostgreSQL at 100K),
+        sub-ms updates, and JPA keeps the door open to a relational DB.\\
+        {\footnotesize The 1M stop is the \textbf{licence}, not the engine: scaling stays linear up to 100K.}
+    \end{block}
+
+    \begin{block}{\textcolor{obxcol}{ObjectBox}: on the device (mobile, offline cache)}
+        Fastest profile loading (0.17--0.44\,ms, up to $8.5\times$ PostgreSQL), flat up to 1M players.\\
+        {\footnotesize Price: own API, maps split by hand.}
+    \end{block}
+
+    \begin{block}{\textcolor{pgcol}{PostgreSQL}: shared access and analytics}
+        Several services using the same data, or SQL queries across all players.\\
+        {\footnotesize Price: impedance mismatch, $\approx$ 1.5--1.9\,ms floor on reads and updates.}
+    \end{block}
 \end{frame}
 
 \begin{frame}{Conclusion}
     \begin{itemize}
         \item Eliminating object-relational impedance mismatch yields
-            substantial performance gains for graph-oriented workloads.
+            substantial performance gains for operations on one player;
+            searches across all players still favour PostgreSQL at scale.
         \item \textbf{ObjectDB:} Best write throughput.
         \item \textbf{ObjectBox:} Fastest point reads.
-        \item \textbf{PostgreSQL:} Essential when shared SQL access or $>1\text{M}$ players without licensing costs is required.
+        \item \textbf{PostgreSQL:} Best for searches across all players at scale,
+            and for shared multi-process or SQL access.
     \end{itemize}
     \vspace{1em}
     \begin{center}
