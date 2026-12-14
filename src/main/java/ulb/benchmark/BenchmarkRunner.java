@@ -1,6 +1,7 @@
 package ulb.benchmark;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Random;
 import java.util.function.Supplier;
@@ -8,6 +9,7 @@ import java.util.LinkedHashSet;
 import java.util.Set;
 
 import ulb.dao.BenchmarkDao;
+import ulb.object_db_model.Item;
 import ulb.object_db_model.Player;
 
 public class BenchmarkRunner {
@@ -68,11 +70,26 @@ public class BenchmarkRunner {
 
     public double runUpdateBenchmark(BenchmarkDao dao, List<Player> dataset, String systemName, int datasetSize) {
         Random random = new Random(12345L);
-        return runTimedBenchmark("UPDATE", systemName, datasetSize, i -> {
+        List<Player> targets = new ArrayList<>();
+        List<String> itemNames = new ArrayList<>();
+        for (int i = 0; i < RUNS_COUNT; i++) {
             Player target = dataset.get(random.nextInt(dataset.size()));
-            String itemName = target.getInventory().keySet().iterator().next().getName();
-            dao.updateInventoryAmount(target.getPlayername(), itemName, 100 + i);
-        });
+            targets.add(target);
+            itemNames.add(firstUnambiguousItemName(target));
+        }
+        return runTimedBenchmark("UPDATE", systemName, datasetSize,
+                i -> dao.updateInventoryAmount(targets.get(i - 1).getPlayername(), itemNames.get(i - 1), 100 + i));
+    }
+
+    /**
+     * Several items share a name in items.csv (e.g. "???"), and the update looks items up by name.
+     */
+    private static String firstUnambiguousItemName(Player player) {
+        List<String> names = player.getInventory().keySet().stream().map(Item::getName).toList();
+        return names.stream()
+                .filter(name -> Collections.frequency(names, name) == 1)
+                .findFirst()
+                .orElseThrow(() -> new IllegalStateException("No uniquely named item for " + player.getPlayername()));
     }
 
     public double runSearchLegendaryBenchmark(BenchmarkDao dao, List<Player> dataset, String systemName,

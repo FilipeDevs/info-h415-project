@@ -628,7 +628,7 @@ Rather than generating purely synthetic game entities, the static reference data
 \end{itemize}
 
 \subsubsection{Deterministic Workload Generator}
-To simulate scalable player bases ($1\text{K}$, $10\text{K}$, $100\text{K}$, $1\text{M}$ objects), a Java generator (\texttt{DatasetGenerator.java}) was constructed using a fixed seed (\texttt{SEED = 12345L}). This guarantees 100\% deterministic reproducibility across benchmarking runs.
+To simulate scalable player bases ($1\text{K}$, $10\text{K}$, $100\text{K}$, $1\text{M}$ objects), a Java generator (\texttt{DatasetGenerator.java}) was constructed using a fixed seed (\texttt{SEED = 12345L}). Every generation therefore produces the same players, teams and inventories; only the order in which the items of an inventory are written to the file can vary.
 
 Although standard benchmarking recommendations advise against generating purely synthetic data, no existing public dataset provides graphs of nested objects that combine player profiles, multi-team rosters, and item inventories in a way that aligns with our domain schema. Rather than fabricating arbitrary values from scratch, \texttt{DatasetGenerator} acts as a deterministic assembler that composes authentic, real-world records extracted from the Kaggle reference datasets into reproducible hierarchical object graphs at desired scale.
 
@@ -647,7 +647,7 @@ This section presents the benchmarking protocol designed to produce the experime
 \subsection{Benchmark environment}
 \label{subsec:environment}
 
-All benchmarks were executed on a single workstation, in a single run of the benchmarking application (\texttt{ulb.Main}) launched through Maven (\texttt{mvn clean compile exec:java}). The three systems were therefore measured on the same hardware, under the same operating system and inside the same Java Virtual Machine process. Table~\ref{tab:environment} summarizes the environment.
+All benchmarks were executed on a single workstation, in a single run of the benchmarking application (\texttt{ulb.Main}) launched through Maven (\texttt{mvn clean compile exec:java}), with the JVM maximum heap size set to 14\,GB (\texttt{-Xmx14g}) so that the $1$M-player dataset fits in memory. The three systems were therefore measured on the same hardware, under the same operating system and inside the same Java Virtual Machine process. Table~\ref{tab:environment} summarizes the environment.
 
 \begin{table}[H]
     \centering
@@ -656,13 +656,13 @@ All benchmarks were executed on a single workstation, in a single run of the ben
         \toprule
         \textbf{Component}         & \textbf{Configuration}                                                                                     \\
         \midrule
-        Processor                  & AMD Ryzen 9 9900X (12 cores / 24 threads, 4.4\,GHz base frequency) \\
-        Main memory                & 64\,GB RAM (default JVM maximum heap size: 16\,GB) \\
-        Storage                    & Samsung 970 EVO Plus 2\,TB NVMe SSD \\
+        Processor                  & AMD Ryzen 5 9600X (6 cores / 12 threads, 3.9\,GHz base frequency) \\
+        Main memory                & 32\,GB RAM (JVM maximum heap size: 14\,GB) \\
+        Storage                    & X400 1\,TB NVMe SSD \\
         Operating system           & Microsoft Windows 11  \\
         Java runtime               & JDK 25 (bytecode target \texttt{maven.compiler.release = 25}), build with Apache Maven                     \\
         \addlinespace[3pt]
-        PostgreSQL                 & Official \texttt{postgres:18} Docker image (server version 18), default configuration \\
+        PostgreSQL                 & Official \texttt{postgres:18} Docker image (server version 18.7) in Docker Desktop (WSL~2), default configuration \\
         JDBC driver                & PostgreSQL JDBC (\texttt{org.postgresql:postgresql}) 42.7.10                                               \\
         ObjectDB                   & ObjectDB 2.8.9, embedded mode, free (evaluation) edition                                                   \\
         ObjectBox                  & ObjectBox Java 3.8.0 (native Windows library \texttt{objectbox-windows} 3.8.0)                             \\
@@ -699,7 +699,7 @@ All benchmarks were executed on a single workstation, in a single run of the ben
     \label{tab:deployment}
 \end{table}
 
-\paragraph{Isolation between systems.} For each dataset size, the systems are benchmarked one after the other, never concurrently, in the fixed order PostgreSQL, ObjectDB, ObjectBox. Each system is opened in its own \texttt{try-with-resources} block, so its connection, \texttt{EntityManagerFactory} or \texttt{BoxStore} is closed before the next system starts. Between two systems, and between two benchmark phases of the same system, the runner explicitly requests a garbage collection (\texttt{System.gc()}) followed by a $150$\,ms pause, so that objects allocated by a previous phase are less likely to trigger a garbage collection inside a timed section.
+\paragraph{Isolation between systems.} For each dataset size, the systems are benchmarked one after the other, never concurrently, in the fixed order PostgreSQL, ObjectDB, ObjectBox. Each system is opened in its own \texttt{try-with-resources} block, so its connection, \texttt{EntityManagerFactory} or \texttt{BoxStore} is closed before the next system starts. Between two systems, and between two benchmark phases of the same system, the runner explicitly requests a garbage collection (\texttt{System.gc()}) followed by a $150$\,ms pause, so that objects allocated by a previous phase are less likely to trigger a garbage collection inside a timed section. After the last PostgreSQL measurement at $1$M players, Docker was also stopped, so that the memory it held was available to the embedded systems.
 
 \subsection{Measurement methodology}
 \label{subsec:methodology}
@@ -739,7 +739,7 @@ Figure~\ref{fig:workflow} shows the sequence executed by \texttt{BenchmarkRunner
         \draw[arr] (close) -- (gc);
 
         \node[phase, below=10mm of close, text width=0.9cm, minimum height=5mm] (lt) {};
-        \node[right=1mm of lt, font=\footnotesize] (ltt) {timed phase (run 1 = warm-up, runs 2--6 averaged)};
+        \node[right=1mm of lt, font=\footnotesize] (ltt) {timed phase (run 1 = warm-up, median of runs 2--6)};
         \node[untimed, right=4mm of ltt, text width=0.9cm, minimum height=5mm] (lu) {};
         \node[right=1mm of lu, font=\footnotesize] {not timed};
     \end{tikzpicture}
@@ -757,17 +757,17 @@ Execution time is measured with \texttt{System.nanoTime()}, the monotonic high-r
 For the insertion benchmark, the timed section does include the conversion of the in-memory player objects into the representation expected by each system: binding parameters into JDBC batches for PostgreSQL, and building the \texttt{ToOne}/\texttt{ToMany} entity graph for ObjectBox. This work is part of what an application has to do in order to persist its objects, and it is precisely where the object-relational impedance mismatch shows up.
 
 \subsubsection{Warm-up and repetitions}
-Every operation is executed $R = 6$ times. The first execution is a warm-up run: it is printed but discarded, because it absorbs one-off costs that do not reflect the steady state of the system, such as JVM class loading and Just-In-Time compilation, preparation of the first SQL statements, allocation of the database files and the initial filling of the page caches. The reported value is the arithmetic mean of the five remaining runs:
+Every operation is executed $R = 6$ times. The first execution is a warm-up run: it is printed but discarded, because it absorbs one-off costs that do not reflect the steady state of the system, such as JVM class loading and Just-In-Time compilation, preparation of the first SQL statements, allocation of the database files and the initial filling of the page caches. The reported value is the median of the five remaining runs:
 \begin{equation}
-    \bar{t}_{\,op}(N) = \frac{1}{5} \sum_{r=2}^{6} t_{op,r}(N)
-    \label{eq:mean}
+    \tilde{t}_{\,op}(N) = \operatorname{median}\left(t_{op,2}(N), \dots, t_{op,6}(N)\right)
+    \label{eq:median}
 \end{equation}
-where $t_{op,r}(N)$ is the duration of run $r$ of operation $op$ on a database of $N$ players. For the insertion benchmark, each run starts from an empty database and inserts the complete dataset again, from a fresh copy deserialized from the JSON file, so that no object state left over from a previous run (identifiers assigned by an object database, managed JPA instances, etc.) can be reused.
+where $t_{op,r}(N)$ is the duration of run $r$ of operation $op$ on a database of $N$ players. We use the median rather than the mean because, with only five values, a single interruption dominates the mean. For example, the five \texttt{UPDATE} runs of ObjectBox at $1$M players took $25.10$, $0.95$, $0.41$, $0.32$ and $0.32\text{ ms}$: their mean is $5.42\text{ ms}$, their median $0.41\text{ ms}$. The benchmark prints every individual run, and the medians are computed from these values. For the insertion benchmark, each run starts from an empty database and inserts the complete dataset again, from a fresh copy deserialized from the JSON file, so that no object state left over from a previous run (identifiers assigned by an object database, managed JPA instances, etc.) can be reused.
 
 \subsubsection{Cache control and determinism}
 Two measures make the read measurements comparable and reproducible:
 \begin{itemize}
-    \item \textbf{Bypassing session caches.} Before each read, the object databases are forced to go back to their storage: ObjectDB clears its persistence context (\texttt{em.clear()}) and ObjectBox releases the thread's read resources (\texttt{store.closeThreadResources()}), as described in Section~\ref{subsec:architecture}. Without this, a repeated lookup would return an object already in memory and the benchmark would measure a Java map access instead of a database read. The operating system page cache and PostgreSQL's shared buffers are not flushed: all three systems are measured with a warm storage cache, which corresponds to the steady state of a running game server.
+    \item \textbf{Bypassing session caches.} Before each read, the object databases are forced to go back to their storage: ObjectDB clears its persistence context (\texttt{em.clear()}) and ObjectBox releases the thread's read resources (\texttt{store.closeThreadResources()}), as described in Section~\ref{subsec:architecture}. Without this, a repeated lookup would return an object already in memory and the benchmark would measure a Java map access instead of a database read. The operating system page cache and PostgreSQL's shared buffers are not flushed, which corresponds to the steady state of a running game server. At $1$M players, however, the data of a given player is not necessarily in memory anymore (Section~\ref{subsec:validity}).
     \item \textbf{Identical targets.} The players targeted by \texttt{GET}, \texttt{UPDATE}, \texttt{DELETE} and the searches are drawn with a pseudo-random generator (\texttt{Random}) initialized with the same seed as the dataset generator (\texttt{12345L}). Each system therefore reads and modifies exactly the same players, in the same order. For the searches, the requesting player changes at every run, which also prevents ObjectDB from answering a repeated query from its query result cache.
 \end{itemize}
 
@@ -881,7 +881,7 @@ Table~\ref{tab:operations} summarizes them.
 
 \paragraph{GET.} Point retrieval measures the cost of reconstructing one complete object graph from storage, the most frequent operation of a game server (loading a profile at login). To make sure that the graph is really loaded and not only a lazy proxy, every implementation walks through all teams, team members and inventory items and returns the number of loaded objects; the run fails if this number is zero.
 
-\paragraph{UPDATE.} The update modifies a single scalar inside a nested collection: the quantity of the first item of the target player's inventory is set to $100 + r$, where $r$ is the run number, so that every run actually writes a new value. In PostgreSQL this is one \texttt{UPDATE} on \texttt{item\_player}; in the object databases, the player is loaded, the inventory entry is modified in memory and the change is committed (dirty checking in ObjectDB, explicit \texttt{put()} of the \texttt{InventoryEntry} in ObjectBox).
+\paragraph{UPDATE.} The update modifies a single scalar inside a nested collection: the quantity of one item of the target player's inventory is set to $100 + r$, where $r$ is the run number, so that every run actually writes a new value. Items are looked up by name and some items of the catalog share the same name, so the benchmark picks the first item whose name is unique in that inventory. In PostgreSQL this is one \texttt{UPDATE} on \texttt{item\_player}; in the object databases, the player is loaded, the inventory entry is modified in memory and the change is committed (dirty checking in ObjectDB, explicit \texttt{put()} of the \texttt{InventoryEntry} in ObjectBox).
 
 \paragraph{SEARCH\_LEG and SEARCH\_ACT.} The two multi-criteria searches model matchmaking: unlike \texttt{GET} and \texttt{UPDATE}, they cannot start from a known player and must examine the graph of every player in the database. They differ in the path they follow through the graph. \texttt{SEARCH\_LEG} follows \texttt{Player} $\rightarrow$ \texttt{teams} $\rightarrow$ \texttt{members} and is very unselective, while \texttt{SEARCH\_ACT} follows the single-valued \texttt{currentTeam} reference and combines two conditions on the Pokemon, which makes it very selective. Listing~\ref{lst:search_act} shows how the same \texttt{SEARCH\_ACT} query is written for each system: a correlated \texttt{EXISTS} subquery joining two tables in SQL, path navigation in JPQL, and chained \texttt{link()} calls on the generated metadata classes in ObjectBox.
 
@@ -928,9 +928,10 @@ The two searches thus bracket the typical behaviour of a filter: \texttt{SEARCH\
 \label{subsec:validity}
 The protocol has limitations that must be kept in mind when interpreting the results.
 \begin{itemize}
-    \item \textbf{Number of repetitions.} Each point operation is measured on five single executions. The means are therefore sensitive to individual outliers (for example a garbage collection or an operating system interruption during one run) and no confidence interval is reported. Differences of a few hundredths of a millisecond between systems should not be over-interpreted.
+    \item \textbf{Number of repetitions.} Each point operation is measured on five single executions. The median limits the effect of isolated outliers (for example a garbage collection or an operating system interruption during one run), but no confidence interval is reported. Differences of a few hundredths of a millisecond between systems should not be over-interpreted.
+    \item \textbf{Memory at $1$M players.} With 32\,GB of RAM shared between the JVM, Docker and the operating system, the $1$M-player databases do not fit comfortably in memory, and the point operations vary much more from run to run: the five \texttt{GET} runs of PostgreSQL range from $2.79$ to $17.59\text{ ms}$, and those of ObjectBox from $0.27$ to $4.67\text{ ms}$. Reads from disk are the most likely cause, but we did not measure them separately.
     \item \textbf{Single machine, single client.} All results come from one workstation and a single-threaded client. They say nothing about behaviour under concurrent access, where the multi-user design of PostgreSQL is expected to matter much more than here.
-    \item \textbf{Containerized PostgreSQL.} Running PostgreSQL in Docker on Windows adds a virtualization layer and a virtual network between client and server. This increases the fixed cost of each round-trip compared to a native installation, and mostly affects the sub-millisecond operations (\texttt{GET}, \texttt{UPDATE}).
+    \item \textbf{Containerized PostgreSQL.} Running PostgreSQL in Docker on Windows adds a virtualization layer and a virtual network between client and server. This increases the fixed cost of each round-trip compared to a native installation, and mostly affects the short point operations (\texttt{GET}, \texttt{UPDATE}, \texttt{DELETE}).
     \item \textbf{Default configurations.} All systems are used with their default durability and memory settings, without tuning. A tuned PostgreSQL (e.g.\ larger \texttt{shared\_buffers}, \texttt{COPY} instead of batched \texttt{INSERT}) or a different commit policy would change the absolute numbers.
     \item \textbf{Different physical models.} As shown in Table~\ref{tab:workload}, the three systems do not store the same number of records for the same player. This is inherent to the modeling choices of each paradigm, and is part of what the benchmark compares, but it means that results reflect the combination of a system \emph{and} the data model chosen for it.
 \end{itemize}
@@ -939,7 +940,7 @@ The protocol has limitations that must be kept in mind when interpreting the res
 \label{sec:results}
 
 \subsection{Summary of results}
-The raw timing results collected across all benchmarking suites are summarized in Table~\ref{tab:benchmark_results}. Metrics report average execution time in milliseconds over the five measured iterations ($N = 1\text{K}, 10\text{K}, 100\text{K}, 1\text{M}$).
+The raw timing results collected across all benchmarking suites are summarized in Table~\ref{tab:benchmark_results}. Metrics report the median execution time in milliseconds over the five measured iterations ($N = 1\text{K}, 10\text{K}, 100\text{K}, 1\text{M}$).
 
 \begin{table}[H]
     \centering
@@ -948,43 +949,43 @@ The raw timing results collected across all benchmarking suites are summarized i
         \toprule
         \textbf{DBMS / Operation} & \textbf{1 000 Players} & \textbf{10 000 Players} & \textbf{100 000 Players} & \textbf{1 000 000 Players} \\
         \midrule
-        \multicolumn{5}{l}{\textbf{Insertion Average Time (ms)}}                                                                             \\
-        \quad PostgreSQL          & 454.24                 & 4 828.68                & 54 970.87                & 597 849.02                 \\
-        \quad ObjectDB            & 47.50                  & 402.68                  & 3 625.50                 & N/A*                       \\
-        \quad ObjectBox           & 356.94                 & 2 218.64                & 19 908.30                & 307 503.88                 \\
+        \multicolumn{5}{l}{\textbf{Insertion Median Time (ms)}} \\
+        \quad PostgreSQL          & 414.58       & 4 161.44     & 49 092.11    & 573 839.38   \\
+        \quad ObjectDB            & 51.05        & 415.64       & 4 083.95     & N/A*         \\
+        \quad ObjectBox           & 300.06       & 2 636.08     & 27 440.05    & 337 251.21   \\
         \midrule
-        \multicolumn{5}{l}{\textbf{GET Average Time (ms)}}                                                                                   \\
-        \quad PostgreSQL          & 1.73                   & 1.45                    & 1.52                     & 1.51                       \\
-        \quad ObjectDB            & 0.65                   & 0.51                    & 0.70                     & N/A*                       \\
-        \quad ObjectBox           & 0.24                   & 0.17                    & 0.44                     & 0.35                       \\
+        \multicolumn{5}{l}{\textbf{GET Median Time (ms)}} \\
+        \quad PostgreSQL          & 1.59         & 1.30         & 1.42         & 5.14         \\
+        \quad ObjectDB            & 0.37         & 0.29         & 0.32         & N/A*         \\
+        \quad ObjectBox           & 0.18         & 0.11         & 0.25         & 0.64         \\
         \midrule
-        \multicolumn{5}{l}{\textbf{UPDATE Average Time (ms)}}                                                                                \\
-        \quad PostgreSQL          & 1.79                   & 1.84                    & 1.77                     & 1.88                       \\
-        \quad ObjectDB            & 0.49                   & 0.38                    & 0.47                     & N/A*                       \\
-        \quad ObjectBox           & 0.42                   & 0.52                    & 0.43                     & 0.85                       \\
+        \multicolumn{5}{l}{\textbf{UPDATE Median Time (ms)}} \\
+        \quad PostgreSQL          & 4.36         & 3.68         & 3.64         & 3.96         \\
+        \quad ObjectDB            & 0.28         & 0.24         & 0.30         & N/A*         \\
+        \quad ObjectBox           & 0.30         & 0.35         & 0.32         & 0.41         \\
         \midrule
-        \multicolumn{5}{l}{\textbf{SEARCH\_LEG Avg Time (ms)}}                                                                           \\
-        \quad PostgreSQL          & 1.77                   & 9.31                    & 52.67                    & 379.34                     \\
-        \quad ObjectDB            & 5.30                   & 31.20                   & 261.33                   & N/A*                       \\
-        \quad ObjectBox           & 1.12                   & 13.81                   & 141.63                   & 1 496.36                   \\
+        \multicolumn{5}{l}{\textbf{SEARCH\_LEG Median Time (ms)}} \\
+        \quad PostgreSQL          & 1.81         & 10.95        & 79.57        & 580.53       \\
+        \quad ObjectDB            & 6.24         & 27.21        & 284.18       & N/A*         \\
+        \quad ObjectBox           & 1.12         & 13.89        & 161.46       & 1 648.34     \\
         \midrule
-        \multicolumn{5}{l}{\textbf{SEARCH\_ACT Avg Time (ms)}}                                                                           \\
-        \quad PostgreSQL          & 2.08                   & 13.19                   & 36.99                    & 270.72                     \\
-        \quad ObjectDB            & 1.60                   & 6.77                    & 73.97                    & N/A*                       \\
-        \quad ObjectBox           & 0.69                   & 9.00                    & 97.37                    & 1 032.26                   \\
+        \multicolumn{5}{l}{\textbf{SEARCH\_ACT Median Time (ms)}} \\
+        \quad PostgreSQL          & 2.01         & 12.63        & 54.95        & 360.69       \\
+        \quad ObjectDB            & 1.51         & 5.70         & 86.81        & N/A*         \\
+        \quad ObjectBox           & 0.81         & 9.60         & 112.56       & 1 137.46     \\
         \midrule
-        \multicolumn{5}{l}{\textbf{DELETE Average Time (ms)}}                                                                           \\
-        \quad PostgreSQL          & 4.65                   & 4.33                   & 4.19                     & 4.26                       \\
-        \quad ObjectDB            & 0.66                   & 0.39                    & 0.49                     & N/A*                       \\
-        \quad ObjectBox           & 1.07                   & 1.21                    & 1.40                     & 1.95                       \\
+        \multicolumn{5}{l}{\textbf{DELETE Median Time (ms)}} \\
+        \quad PostgreSQL          & 6.61         & 5.83         & 6.12         & 6.57         \\
+        \quad ObjectDB            & 0.58         & 0.29         & 0.35         & N/A*         \\
+        \quad ObjectBox           & 0.91         & 1.05         & 1.41         & 4.28         \\
         \bottomrule
     \end{tabular}
     \\ * The free evaluation offer for ObjectDB imposes a strict limit of one million entities.
-    \caption{Benchmark execution results (Average elapsed time in ms over Runs 2--6)}
+    \caption{Benchmark execution results (median elapsed time in ms over Runs 2--6)}
     \label{tab:benchmark_results}
 \end{table}
 
-Overall, both object-oriented systems outperform PostgreSQL by approximately an order of magnitude when it comes to the large-scale persistence of graphs, and by a factor of 2 to 8.5 for individual read and update operations under steady-state conditions (up to 100\,000 players for ObjectDB and across the full 1\,000\,000-player scale for ObjectBox).
+Overall, both object-oriented systems outperform PostgreSQL on every operation that targets a single player. ObjectDB inserts complete graphs $8$ to $12$ times faster, and ObjectBox $1.4$ to $1.8$ times faster. Individual reads and updates are about $4$ to $16$ times faster than in PostgreSQL (up to 100\,000 players for ObjectDB and across the full 1\,000\,000-player scale for ObjectBox). Searches over the whole population show the opposite trend: PostgreSQL is the fastest system on both searches from 100\,000 players on.
 
 \subsection{Scalability analysis}
 
@@ -992,11 +993,11 @@ Overall, both object-oriented systems outperform PostgreSQL by approximately an 
 Insertion latency highlights the fundamental architectural divergence between relational decomposition and object graph persistence (Figure~\ref{fig:bench_insert}):
 
 \begin{itemize}
-    \item \textbf{PostgreSQL:} Insertion time grows almost linearly from 454.24 ms at 1K to 597 849.02 ms at 1M (a $1.32\times$ increase in per-player cost, reflected by the near-unit slope in Figure~\ref{fig:bench_insert}). Throughput peaks at $\approx 2\,202\text{ players/s}$ at $1\text{K}$ (and $\approx 2\,070\text{ players/s}$ at $10\text{K}$) and declines to $\approx 1\,672\text{ players/s}$ at $1\text{M}$. Even with JDBC batch rewriting enabled (\texttt{reWrite\-BatchedInserts=true}), persisting a single \texttt{Player} object graph requires flattening nested collections into normalized rows across four tables (\texttt{players}, \texttt{teams}, \texttt{team\_members}, and \texttt{item\_player}), validating foreign key constraints, to write records to the transaction log via a TCP socket, etc.
+    \item \textbf{PostgreSQL:} Insertion time grows almost linearly from $414.58\text{ ms}$ at $1\text{K}$ to $573\,839.38\text{ ms}$ at $1\text{M}$ (a $1.38\times$ increase in per-player cost, reflected by the near-unit slope in Figure~\ref{fig:bench_insert}). Throughput is $\approx 2\,400\text{ players/s}$ at $1\text{K}$ and $10\text{K}$ and declines to $\approx 1\,743\text{ players/s}$ at $1\text{M}$. Even with JDBC batch rewriting enabled (\texttt{reWrite\-BatchedInserts=true}), persisting a single \texttt{Player} object graph requires flattening nested collections into normalized rows across four tables (\texttt{players}, \texttt{teams}, \texttt{team\_members}, and \texttt{item\_player}), validating foreign key constraints, and sending every row to the server through a TCP socket.
 
-    \item \textbf{ObjectDB:} ObjectDB achieves the highest ingestion throughput across all completed scales, running $9.56\times$ faster than PostgreSQL at $1\text{K}$ ($47.50\text{ ms}$), $11.99\times$ faster at $10\text{K}$ ($402.68\text{ ms}$, scaling almost linearly by $8.47\times$), and $15.16\times$ faster at $100\text{K}$ ($3\,625.50\text{ ms}$, roughly $27\,582\text{ players/s}$). Because \texttt{Pokemon} and \texttt{Item} are stored as \texttt{@Embeddable} value objects and \texttt{Team} relationships use \texttt{CascadeType.ALL}, ObjectDB traverses the reachability graph in memory and writes contiguous object pages directly into a single \texttt{.odb} file without join-table fan-out.
+    \item \textbf{ObjectDB:} ObjectDB achieves the highest ingestion throughput across all completed scales, running $8.12\times$ faster than PostgreSQL at $1\text{K}$ ($51.05\text{ ms}$), $10.01\times$ faster at $10\text{K}$ ($415.64\text{ ms}$), and $12.02\times$ faster at $100\text{K}$ ($4\,083.95\text{ ms}$, roughly $24\,486\text{ players/s}$). Because \texttt{Pokemon} and \texttt{Item} are stored as \texttt{@Embeddable} value objects and \texttt{Team} relationships use \texttt{CascadeType.ALL}, ObjectDB traverses the reachability graph in memory and writes contiguous object pages directly into a single \texttt{.odb} file without join-table fan-out.
 
-    \item \textbf{ObjectBox:} ObjectBox completes insertions $1.27\times$ to $2.76\times$ faster than PostgreSQL across all scales ($356.94\text{ ms}$ at $1\text{K}$, $2\,218.64\text{ ms}$ at $10\text{K}$, $19\,908.30\text{ ms}$ at $100\text{K}$, and $307\,503.88\text{ ms}$ at $1\text{M}$, corresponding to $\approx 3\,252\text{ players/s}$), but remains $5.49\times$ to $7.51\times$ slower than ObjectDB up to $100\text{K}$. ObjectBox lacks native embedded maps, requiring player inventories to be decomposed into explicit \texttt{InventoryEntry} entities linked via \texttt{ToOne} and \texttt{ToMany} relations inside \texttt{store.runInTx()}.
+    \item \textbf{ObjectBox:} ObjectBox completes insertions $1.38\times$ to $1.79\times$ faster than PostgreSQL across all scales ($300.06\text{ ms}$ at $1\text{K}$, $2\,636.08\text{ ms}$ at $10\text{K}$, $27\,440.05\text{ ms}$ at $100\text{K}$, and $337\,251.21\text{ ms}$ at $1\text{M}$, corresponding to $\approx 2\,965\text{ players/s}$), but remains $5.88\times$ to $6.72\times$ slower than ObjectDB up to $100\text{K}$. ObjectBox lacks native embedded maps, requiring player inventories to be decomposed into explicit \texttt{InventoryEntry} entities linked via \texttt{ToOne} and \texttt{ToMany} relations inside \texttt{store.runInTx()}.
 \end{itemize}
 
 \begin{figure}[htbp]
@@ -1007,7 +1008,7 @@ Insertion latency highlights the fundamental architectural divergence between re
                 height=6.2cm,
                 title={\textbf{Bulk Insertion Latency (Log-Log Scale)}},
                 xlabel={Number of Players ($N$)},
-                ylabel={Average Execution Time (ms)},
+                ylabel={Median Execution Time (ms)},
                 xmode=log,
                 ymode=log,
                 xtick={1000, 10000, 100000, 1000000},
@@ -1023,33 +1024,33 @@ Insertion latency highlights the fundamental architectural divergence between re
 
             % PostgreSQL
             \addplot[color=blue!75!black, mark=square*] coordinates {
-                (1000, 454.24 )
-                (10000, 4828.68 )
-                (100000, 54970.87)
-                (1000000, 597849.02)
+                (1000, 414.58)
+                (10000, 4161.44)
+                (100000, 49092.11)
+                (1000000, 573839.38)
             };
             \addlegendentry{PostgreSQL}
 
             % ObjectDB
             \addplot[color=teal!80!black, mark=*] coordinates {
-                (1000, 47.50)
-                (10000, 402.68)
-                (100000, 3625.50)
+                (1000, 51.05)
+                (10000, 415.64)
+                (100000, 4083.95)
             };
             \addlegendentry{ObjectDB}
 
             % ObjectBox
             \addplot[color=orange!85!black, mark=triangle*] coordinates {
-                (1000, 356.94)
-                (10000, 2218.64)
-                (100000, 19908.30)
-                (1000000, 307503.88)
+                (1000, 300.06)
+                (10000, 2636.08)
+                (100000, 27440.05)
+                (1000000, 337251.21)
             };
             \addlegendentry{ObjectBox}
 
         \end{axis}
     \end{tikzpicture}
-    \caption{Bulk insertion latency across dataset sizes ($1\text{K}$ to $1\text{M}$ players). Parallel slopes confirm linear $O(N)$ scaling, with ObjectDB and ObjectBox outperforming PostgreSQL by an order of magnitude.}
+    \caption{Bulk insertion latency across dataset sizes ($1\text{K}$ to $1\text{M}$ players). Parallel slopes confirm linear $O(N)$ scaling, with ObjectDB outperforming PostgreSQL by about an order of magnitude and ObjectBox by a factor of $1.4$ to $1.8$.}
     \label{fig:bench_insert}
 \end{figure}
 
@@ -1075,7 +1076,7 @@ Point retrieval measures the cost of locating a single \texttt{Player} by identi
                     xmode=log,
                     xtick={1000, 10000, 100000, 1000000},
                     xticklabels={1K, 10K, 100K, 1M},
-                    ymin=0, ymax=2.2,
+                    ymin=0, ymax=6,
                     grid=major,
                     major grid style={line width=.2pt, draw=gray!30},
                     legend to name=sharedlegend_all,
@@ -1088,17 +1089,17 @@ Point retrieval measures the cost of locating a single \texttt{Player} by identi
                     every axis plot/.append style={thick, mark size=2.2pt}
                 ]
                 \addplot[color=blue!75!black, mark=square*] coordinates {
-                    (1000, 1.73) (10000, 1.45) (100000, 1.52) (1000000, 1.51)
+                    (1000, 1.59) (10000, 1.30) (100000, 1.42) (1000000, 5.14)
                 };
                 \addlegendentry{PostgreSQL}
 
                 \addplot[color=teal!80!black, mark=*] coordinates {
-                    (1000, 0.65) (10000, 0.51) (100000, 0.70)
+                    (1000, 0.37) (10000, 0.29) (100000, 0.32)
                 };
                 \addlegendentry{ObjectDB}
 
                 \addplot[color=orange!85!black, mark=triangle*] coordinates {
-                    (1000, 0.24) (10000, 0.17) (100000, 0.44) (1000000, 0.35)
+                    (1000, 0.18) (10000, 0.11) (100000, 0.25) (1000000, 0.64)
                 };
                 \addlegendentry{ObjectBox}
             \end{axis}
@@ -1117,19 +1118,19 @@ Point retrieval measures the cost of locating a single \texttt{Player} by identi
                     xmode=log,
                     xtick={1000, 10000, 100000, 1000000},
                     xticklabels={1K, 10K, 100K, 1M},
-                    ymin=0, ymax=2.2,
+                    ymin=0, ymax=6,
                     grid=major,
                     major grid style={line width=.2pt, draw=gray!30},
                     every axis plot/.append style={thick, mark size=2.2pt}
                 ]
                 \addplot[color=blue!75!black, mark=square*] coordinates {
-                    (1000, 1.79) (10000, 1.84) (100000, 1.77) (1000000, 1.88)
+                    (1000, 4.36) (10000, 3.68) (100000, 3.64) (1000000, 3.96)
                 };
                 \addplot[color=teal!80!black, mark=*] coordinates {
-                    (1000, 0.49) (10000, 0.38) (100000, 0.47)
+                    (1000, 0.28) (10000, 0.24) (100000, 0.30)
                 };
                 \addplot[color=orange!85!black, mark=triangle*] coordinates {
-                    (1000, 0.42) (10000, 0.52) (100000, 0.43) (1000000, 0.85)
+                    (1000, 0.30) (10000, 0.35) (100000, 0.32) (1000000, 0.41)
                 };
             \end{axis}
         \end{tikzpicture}
@@ -1157,13 +1158,13 @@ Point retrieval measures the cost of locating a single \texttt{Player} by identi
                     every axis plot/.append style={thick, mark size=2.2pt}
                 ]
                 \addplot[color=blue!75!black, mark=square*] coordinates {
-                    (1000, 1.77) (10000, 9.31) (100000, 52.67) (1000000, 379.34)
+                    (1000, 1.81) (10000, 10.95) (100000, 79.57) (1000000, 580.53)
                 };
                 \addplot[color=teal!80!black, mark=*] coordinates {
-                    (1000, 5.30) (10000, 31.20) (100000, 261.33)
+                    (1000, 6.24) (10000, 27.21) (100000, 284.18)
                 };
                 \addplot[color=orange!85!black, mark=triangle*] coordinates {
-                    (1000, 1.12) (10000, 13.81) (100000, 141.63) (1000000, 1496.36)
+                    (1000, 1.12) (10000, 13.89) (100000, 161.46) (1000000, 1648.34)
                 };
             \end{axis}
         \end{tikzpicture}
@@ -1189,13 +1190,13 @@ Point retrieval measures the cost of locating a single \texttt{Player} by identi
                     every axis plot/.append style={thick, mark size=2.2pt}
                 ]
                 \addplot[color=blue!75!black, mark=square*] coordinates {
-                    (1000, 2.08) (10000, 13.19) (100000, 36.99) (1000000, 270.72)
+                    (1000, 2.01) (10000, 12.63) (100000, 54.95) (1000000, 360.69)
                 };
                 \addplot[color=teal!80!black, mark=*] coordinates {
-                    (1000, 1.60) (10000, 6.77) (100000, 73.97)
+                    (1000, 1.51) (10000, 5.70) (100000, 86.81)
                 };
                 \addplot[color=orange!85!black, mark=triangle*] coordinates {
-                    (1000, 0.69) (10000, 9.00) (100000, 97.37) (1000000, 1032.26)
+                    (1000, 0.81) (10000, 9.60) (100000, 112.56) (1000000, 1137.46)
                 };
             \end{axis}
         \end{tikzpicture}
@@ -1215,19 +1216,19 @@ Point retrieval measures the cost of locating a single \texttt{Player} by identi
                     xmode=log,
                     xtick={1000, 10000, 100000, 1000000},
                     xticklabels={1K, 10K, 100K, 1M},
-                    ymin=0, ymax=20,
+                    ymin=0, ymax=8,
                     grid=major,
                     major grid style={line width=.2pt, draw=gray!30},
                     every axis plot/.append style={thick, mark size=2.2pt}
                 ]
                 \addplot[color=blue!75!black, mark=square*] coordinates {
-                    (1000, 4.65) (10000, 4.33) (100000, 4.19) (1000000, 4.26)
+                    (1000, 6.61) (10000, 5.83) (100000, 6.12) (1000000, 6.57)
                 };
                 \addplot[color=teal!80!black, mark=*] coordinates {
-                    (1000, 0.66) (10000, 0.39) (100000, 0.49)
+                    (1000, 0.58) (10000, 0.29) (100000, 0.35)
                 };
                 \addplot[color=orange!85!black, mark=triangle*] coordinates {
-                    (1000, 1.07) (10000, 1.21) (100000, 1.40) (1000000, 1.95)
+                    (1000, 0.91) (10000, 1.05) (100000, 1.41) (1000000, 4.28)
                 };
             \end{axis}
         \end{tikzpicture}
@@ -1238,11 +1239,11 @@ Point retrieval measures the cost of locating a single \texttt{Player} by identi
 \end{figure}
 
 \begin{itemize}
-    \item \textbf{PostgreSQL:} Retrieval latency exhibits virtually constant scaling across three orders of magnitude, starting at $1.73\text{ ms}$ at $1\text{K}$ and stabilizing between $1.45\text{ ms}$ and $1.52\text{ ms}$ from $10\text{K}$ to $1\text{M}$ ($1.51\text{ ms}$ at $1\text{M}$, a slight $12.7\%$ decrease compared to $1\text{K}$). While foreign key indexes keep lookup times tightly bounded even at one million players, absolute latency remains higher than in both OODBMSs. Reconstructing a single player profile requires traversing normalized junction tables (\texttt{teams}, \texttt{team\_members}, \texttt{item\_player}), incurring TCP/IP round-trip communication overhead.
+    \item \textbf{PostgreSQL:} Retrieval latency is almost constant up to $100\text{K}$ players ($1.59\text{ ms}$ at $1\text{K}$, $1.30\text{ ms}$ at $10\text{K}$, and $1.42\text{ ms}$ at $100\text{K}$), because indexes keep lookup times tightly bounded. It rises to $5.14\text{ ms}$ at $1\text{M}$, where the individual runs are widely spread, most likely because part of the data must be read from disk (Section~\ref{subsec:validity}). Absolute latency remains higher than in both OODBMSs at every scale: reconstructing a single player profile requires traversing normalized junction tables (\texttt{teams}, \texttt{team\_members}, \texttt{item\_player}), incurring TCP/IP round-trip communication overhead.
 
-    \item \textbf{ObjectDB:} ObjectDB retrieves full player graphs $2.17\times$ to $2.84\times$ faster than PostgreSQL, recording $0.65\text{ ms}$ at $1\text{K}$, $0.51\text{ ms}$ at $10\text{K}$, and $0.70\text{ ms}$ at $100\text{K}$. Embedded execution eliminates network serialization, while direct object references allow the \texttt{EntityManager} to materialize owned \texttt{Team} entities and embedded \texttt{Pokemon} and \texttt{Item} collections without relational joins. The initial drop from $0.65\text{ ms}$ to $0.51\text{ ms}$ reflects JVM Just-In-Time (JIT) compilation and page-cache warming, whereas the increase to $0.70\text{ ms}$ at $100\text{K}$ (where total stored \texttt{Player} and \texttt{Team} entities approach the one-million mark) stems from larger index traversals, page-cache misses, and Java heap allocation overhead.
+    \item \textbf{ObjectDB:} ObjectDB retrieves full player graphs $4.3\times$ to $4.5\times$ faster than PostgreSQL, recording $0.37\text{ ms}$ at $1\text{K}$, $0.29\text{ ms}$ at $10\text{K}$, and $0.32\text{ ms}$ at $100\text{K}$, so its latency is also almost independent of the dataset size. Embedded execution eliminates network serialization, while direct object references allow the \texttt{EntityManager} to materialize owned \texttt{Team} entities and embedded \texttt{Pokemon} and \texttt{Item} collections without relational joins.
 
-    \item \textbf{ObjectBox:} ObjectBox delivers the lowest retrieval latency at every tested scale, averaging $0.24\text{ ms}$ at $1\text{K}$, $0.17\text{ ms}$ at $10\text{K}$, $0.44\text{ ms}$ at $100\text{K}$, and $0.35\text{ ms}$ at $1\text{M}$. This makes it $3.45\times$ to $8.53\times$ faster than PostgreSQL and $1.59\times$ to $3.00\times$ faster than ObjectDB. Crucially, its latency remains sub-millisecond across all scales up to $1\text{M}$ players. Because ObjectBox stores entities as FlatBuffers inside memory-mapped files (\texttt{mmap}) and executes queries in a native C++ core, reading a \texttt{Player} and traversing its \texttt{ToOne}/\texttt{ToMany} links avoids both network IPC and heavy intermediate object parsing.
+    \item \textbf{ObjectBox:} ObjectBox delivers the lowest retrieval latency at every tested scale, with $0.18\text{ ms}$ at $1\text{K}$, $0.11\text{ ms}$ at $10\text{K}$, $0.25\text{ ms}$ at $100\text{K}$, and $0.64\text{ ms}$ at $1\text{M}$. This makes it $5.7\times$ to $11.8\times$ faster than PostgreSQL and $1.3\times$ to $2.6\times$ faster than ObjectDB. Its median latency remains sub-millisecond across all scales up to $1\text{M}$ players. Because ObjectBox stores entities as FlatBuffers inside memory-mapped files (\texttt{mmap}) and executes queries in a native C++ core, reading a \texttt{Player} and traversing its \texttt{ToOne}/\texttt{ToMany} links avoids both network IPC and heavy intermediate object parsing.
 \end{itemize}
 
 
@@ -1250,54 +1251,54 @@ Point retrieval measures the cost of locating a single \texttt{Player} by identi
 Transactional updates evaluate the overhead of mutating an existing persistent player state and committing the change to durable storage (Figure~\ref{fig:bench_all}, top right):
 
 \begin{itemize}
-    \item \textbf{PostgreSQL:} Update latency stays nearly flat across all dataset sizes, fluctuating within a narrow band between $1.79\text{ ms}$ for $1\text{K}$ and $1.84\text{ ms}$ for $10\text{K}$, and stabilizing at $1.77\text{ ms}$ for $100\text{K}$ and $1.88\text{ ms}$ for $1\text{M}$. Execution time is primarily determined by fixed costs per transaction: network round-trips between the client and the server and SQL statement execution.
+    \item \textbf{PostgreSQL:} Update latency stays nearly flat across all dataset sizes: $4.36\text{ ms}$ at $1\text{K}$, $3.68\text{ ms}$ at $10\text{K}$, $3.64\text{ ms}$ at $100\text{K}$, and $3.96\text{ ms}$ at $1\text{M}$. Execution time is primarily determined by fixed costs per transaction: network round-trips between the client and the server, SQL statement execution, and the synchronisation of the write-ahead log at commit.
 
-    \item \textbf{ObjectDB:} ObjectDB sustains an almost constant update latency of $0.49\text{ ms}$ at $1\text{K}$, $0.38\text{ ms}$ at $10\text{K}$, and $0.47\text{ ms}$ at $100\text{K}$, outperforming PostgreSQL by $3.65\times$ to $4.84\times$. Through JPA transparent persistence and automatic dirty tracking within the active \texttt{EntityManager}, mutations applied to a managed \texttt{Player} instance are detected in memory and flushed directly to the corresponding object pages in the \texttt{.odb} file upon transaction commit, bypassing query translation.
+    \item \textbf{ObjectDB:} ObjectDB sustains an almost constant update latency of $0.28\text{ ms}$ at $1\text{K}$, $0.24\text{ ms}$ at $10\text{K}$, and $0.30\text{ ms}$ at $100\text{K}$, outperforming PostgreSQL by $12\times$ to $16\times$. Through JPA transparent persistence and automatic dirty tracking within the active \texttt{EntityManager}, mutations applied to a managed \texttt{Player} instance are detected in memory and flushed directly to the corresponding object pages in the \texttt{.odb} file upon transaction commit, bypassing query translation.
 
-    \item \textbf{ObjectBox:} ObjectBox achieves comparable update performance up to $100\text{K}$ players, recording $0.42\text{ ms}$ at $1\text{K}$, $0.52\text{ ms}$ at $10\text{K}$, and $0.43\text{ ms}$ at $100\text{K}$ ($3.54\times$ to $4.26\times$ faster than PostgreSQL, and within a few hundredths of a millisecond of ObjectDB, being $1.37\times$ slower at $10\text{K}$ but marginally faster at $1\text{K}$ and $100\text{K}$). Unlike its flat read profile, ObjectBox's latency increases by $+102.4\%$ between $1\text{K}$ and $1\text{M}$ ($0.42\text{ ms}$ to $0.85\text{ ms}$, still $2.21\times$ faster than PostgreSQL). Updating a player graph in ObjectBox requires re-serializing modified FlatBuffer records and synchronizing intermediate relation entities (such as \texttt{InventoryEntry} and \texttt{Team} links) inside \texttt{store.runInTx()}.
+    \item \textbf{ObjectBox:} ObjectBox achieves comparable update performance, recording $0.30\text{ ms}$ at $1\text{K}$, $0.35\text{ ms}$ at $10\text{K}$, $0.32\text{ ms}$ at $100\text{K}$, and $0.41\text{ ms}$ at $1\text{M}$ ($10\times$ to $15\times$ faster than PostgreSQL). It is slightly slower than ObjectDB at every common scale, but the gap (at most $0.11\text{ ms}$) is too small to be significant with five runs. Updating an inventory in ObjectBox requires locating the target \texttt{InventoryEntry} and explicitly writing it back inside \texttt{store.runInTx()}.
 \end{itemize}
 
 \subsubsection{Multi-criteria search}
 Multi-criteria searches evaluate how each system filters the whole population of players on criteria spread across their object graph, either over all of a player's teams (\texttt{SEARCH\_LEG}) or over the active team only (\texttt{SEARCH\_ACT}) (Figure~\ref{fig:bench_all}, middle):
 
 \begin{itemize}
-    \item \textbf{PostgreSQL:} Unlike point operations, full-population searches scale linearly with $N$, rising from $1.77\text{ ms}$ ($1\text{K}$) to $379.34\text{ ms}$ ($1\text{M}$) for \texttt{SEARCH\_LEG}, and from $2.08\text{ ms}$ ($1\text{K}$) to $270.72\text{ ms}$ ($1\text{M}$) for \texttt{SEARCH\_ACT}. While embedded execution gives the object databases an advantage at $1\text{K}$ and $10\text{K}$ on the selective \texttt{SEARCH\_ACT} query, PostgreSQL overtakes both systems at scale ($100\text{K}$ and $1\text{M}$).
+    \item \textbf{PostgreSQL:} Unlike point operations, the cost of full-population searches grows with $N$, rising from $1.81\text{ ms}$ ($1\text{K}$) to $580.53\text{ ms}$ ($1\text{M}$) for \texttt{SEARCH\_LEG}, and from $2.01\text{ ms}$ ($1\text{K}$) to $360.69\text{ ms}$ ($1\text{M}$) for \texttt{SEARCH\_ACT}. While embedded execution gives the object databases an advantage at $1\text{K}$ and $10\text{K}$ on the selective \texttt{SEARCH\_ACT} query, PostgreSQL overtakes both systems at scale ($100\text{K}$ and $1\text{M}$). On \texttt{SEARCH\_LEG}, it is the fastest system from $10\text{K}$ players on.
 
-    \item \textbf{ObjectDB:} On the unselective \texttt{SEARCH\_LEG} scan, ObjectDB scales from $5.30\text{ ms}$ ($1\text{K}$) to $31.20\text{ ms}$ ($10\text{K}$) and $261.33\text{ ms}$ ($100\text{K}$), making it $2.99\times$ to $4.96\times$ slower than PostgreSQL because JPQL must traverse every \texttt{Player} and its embedded \texttt{Team.members} collections in the JVM. On the narrower \texttt{SEARCH\_ACT} query, following the single-valued \texttt{currentTeam} reference avoids scanning inactive teams, allowing ObjectDB to outperform PostgreSQL at $1\text{K}$ ($1.60\text{ ms}$ vs.\ $2.08\text{ ms}$, $1.30\times$ faster) and $10\text{K}$ ($6.77\text{ ms}$ vs.\ $13.19\text{ ms}$, $1.95\times$ faster), before falling $2.00\times$ behind at $100\text{K}$ ($73.97\text{ ms}$ vs.\ $36.99\text{ ms}$) due to page-cache and JVM heap pressure.
+    \item \textbf{ObjectDB:} On the unselective \texttt{SEARCH\_LEG} scan, ObjectDB scales from $6.24\text{ ms}$ ($1\text{K}$) to $27.21\text{ ms}$ ($10\text{K}$) and $284.18\text{ ms}$ ($100\text{K}$), making it $2.48\times$ to $3.57\times$ slower than PostgreSQL because JPQL must traverse every \texttt{Player} and its embedded \texttt{Team.members} collections in the JVM. On the narrower \texttt{SEARCH\_ACT} query, following the single-valued \texttt{currentTeam} reference avoids scanning inactive teams, allowing ObjectDB to outperform PostgreSQL at $1\text{K}$ ($1.51\text{ ms}$ vs.\ $2.01\text{ ms}$, $1.33\times$ faster) and $10\text{K}$ ($5.70\text{ ms}$ vs.\ $12.63\text{ ms}$, $2.22\times$ faster), before falling $1.58\times$ behind at $100\text{K}$ ($86.81\text{ ms}$ vs.\ $54.95\text{ ms}$).
 
-    \item \textbf{ObjectBox:} At $1\text{K}$ players, ObjectBox achieves the lowest search latency on both workloads ($1.12\text{ ms}$ on \texttt{SEARCH\_LEG} and $0.69\text{ ms}$ on \texttt{SEARCH\_ACT}, $1.58\times$ and $3.01\times$ faster than PostgreSQL) and remains $1.47\times$ faster than PostgreSQL on \texttt{SEARCH\_ACT} at $10\text{K}$ ($9.00\text{ ms}$ vs.\ $13.19\text{ ms}$). However, its latency grows super-linearly at larger scales, reaching $141.63\text{ ms}$ ($100\text{K}$) and $1\,496.36\text{ ms}$ ($1\text{M}$) on \texttt{SEARCH\_LEG}, and $97.37\text{ ms}$ ($100\text{K}$) and $1\,032.26\text{ ms}$ ($1\text{M}$) on \texttt{SEARCH\_ACT} ($3.94\times$ and $3.81\times$ slower than PostgreSQL at $1\text{M}$). Chaining \texttt{link()} predicates across $36.75\text{M}$ separate entities (\texttt{Player} $\rightarrow$ \texttt{Team} $\rightarrow$ \texttt{Pokemon}) incurs substantial pointer-chasing overhead across memory-mapped B+trees compared to PostgreSQL's set-oriented join execution.
+    \item \textbf{ObjectBox:} At $1\text{K}$ players, ObjectBox achieves the lowest search latency on both workloads ($1.12\text{ ms}$ on \texttt{SEARCH\_LEG} and $0.81\text{ ms}$ on \texttt{SEARCH\_ACT}, $1.62\times$ and $2.48\times$ faster than PostgreSQL) and remains $1.32\times$ faster than PostgreSQL on \texttt{SEARCH\_ACT} at $10\text{K}$ ($9.60\text{ ms}$ vs.\ $12.63\text{ ms}$). However, its latency grows roughly tenfold with each tenfold increase of $N$, or slightly more, reaching $161.46\text{ ms}$ ($100\text{K}$) and $1\,648.34\text{ ms}$ ($1\text{M}$) on \texttt{SEARCH\_LEG}, and $112.56\text{ ms}$ ($100\text{K}$) and $1\,137.46\text{ ms}$ ($1\text{M}$) on \texttt{SEARCH\_ACT} ($2.84\times$ and $3.15\times$ slower than PostgreSQL at $1\text{M}$). Chaining \texttt{link()} predicates across $36.75\text{M}$ separate entities (\texttt{Player} $\rightarrow$ \texttt{Team} $\rightarrow$ \texttt{Pokemon}) incurs substantial pointer-chasing overhead across memory-mapped B+trees compared to PostgreSQL's set-oriented join execution.
 \end{itemize}
 
 \subsubsection{Entity deletion}
 Deletion evaluates the cost of removing a complete player graph and committing the change to durable storage (Figure~\ref{fig:bench_all}, bottom):
 
 \begin{itemize}
-    \item \textbf{PostgreSQL:} Deletion latency remains virtually invariant to dataset size across three orders of magnitude, fluctuating within a narrow band between $4.19\text{ ms}$ ($100\text{K}$) and $4.65\text{ ms}$ ($1\text{K}$), and stabilizes at $4.33\text{ ms}$ ($10\text{K}$) and $4.26\text{ ms}$ ($1\text{M}$). Because a player profile spans four normalized tables with a circular foreign key constraint, every deletion requires breaking the \texttt{current\_team} link and executing four sequential \texttt{DELETE} statements followed by a network round-trip commit, establishing a latency floor above $4\text{ ms}$.
+    \item \textbf{PostgreSQL:} Deletion latency remains virtually invariant to dataset size across three orders of magnitude: $6.61\text{ ms}$ at $1\text{K}$, $5.83\text{ ms}$ at $10\text{K}$, $6.12\text{ ms}$ at $100\text{K}$, and $6.57\text{ ms}$ at $1\text{M}$. Because a player profile spans four normalized tables with a circular foreign key constraint, every deletion requires breaking the \texttt{current\_team} link and executing four sequential \texttt{DELETE} statements followed by a network round-trip commit, establishing a latency floor of almost $6\text{ ms}$.
 
-    \item \textbf{ObjectDB:} ObjectDB achieves the lowest deletion latency across all completed scales, recording $0.66\text{ ms}$ at $1\text{K}$, $0.39\text{ ms}$ at $10\text{K}$, and $0.49\text{ ms}$ at $100\text{K}$—outperforming PostgreSQL by $7.05\times$ to $11.10\times$. Thanks to JPA cascading persistence (\texttt{CascadeType.ALL}), a single \texttt{em.remove()} call on the root \texttt{Player} automatically deletes its owned \texttt{Team} entities along with all embedded \texttt{Pokemon} and \texttt{Item} values inside one local page flush.
+    \item \textbf{ObjectDB:} ObjectDB achieves the lowest deletion latency across all completed scales, recording $0.58\text{ ms}$ at $1\text{K}$, $0.29\text{ ms}$ at $10\text{K}$, and $0.35\text{ ms}$ at $100\text{K}$, outperforming PostgreSQL by $11\times$ to $20\times$. Thanks to JPA cascading persistence (\texttt{CascadeType.ALL}), a single \texttt{em.remove()} call on the root \texttt{Player} automatically deletes its owned \texttt{Team} entities along with all embedded \texttt{Pokemon} and \texttt{Item} values inside one local page flush.
 
-    \item \textbf{ObjectBox:} ObjectBox sustains sub-two-millisecond deletion across all scales, rising gradually from $1.07\text{ ms}$ at $1\text{K}$ to $1.21\text{ ms}$ at $10\text{K}$, $1.40\text{ ms}$ at $100\text{K}$, and $1.95\text{ ms}$ at $1\text{M}$ ($+82.2\%$ over three orders of magnitude). While this remains $2.18\times$ to $4.35\times$ faster than PostgreSQL, it is $1.62\times$ to $3.10\times$ slower than ObjectDB. Because ObjectBox lacks cascading deletes, removing one player requires locating and explicitly deleting an average of $36.75$ separate objects across five boxes inside \texttt{store.runInTx()}.
+    \item \textbf{ObjectBox:} ObjectBox deletes a player in $0.91\text{ ms}$ at $1\text{K}$, $1.05\text{ ms}$ at $10\text{K}$, $1.41\text{ ms}$ at $100\text{K}$, and $4.28\text{ ms}$ at $1\text{M}$. It remains faster than PostgreSQL at every scale, but its advantage shrinks from $7.3\times$ at $1\text{K}$ to $1.5\times$ at $1\text{M}$, and it is $1.6\times$ to $4.0\times$ slower than ObjectDB. Because ObjectBox lacks cascading deletes, removing one player requires locating and explicitly deleting an average of $36.75$ separate objects across five boxes inside \texttt{store.runInTx()}.
 \end{itemize}
 
 \subsection{Critical analysis by DBMS}
 
 \subsubsection{PostgreSQL}
-PostgreSQL illustrates the classic trade-offs inherent in relational database management systems based on a client-server architecture. Its primary limitation in this domain is the \emph{object-relational impedance mismatch}: decomposing hierarchical player profiles across four normalized tables increases processing time ($54.97\text{ s}$ vs.\ $3.63\text{ s}$ on ObjectDB at $100\text{K}$), even with JDBC batching optimizations enabled. Similarly, point reads and updates incur a baseline latency floor of $\approx 1.45$ to $1.88\text{ ms}$ due to relational join reconstruction and client-server TCP/IP round-trips.
+PostgreSQL illustrates the classic trade-offs inherent in relational database management systems based on a client-server architecture. Its primary limitation in this domain is the \emph{object-relational impedance mismatch}: decomposing hierarchical player profiles across four normalized tables increases processing time ($49.09\text{ s}$ vs.\ $4.08\text{ s}$ on ObjectDB at $100\text{K}$), even with JDBC batching optimizations enabled. Similarly, point operations incur a baseline latency floor of $\approx 1.3\text{ ms}$ for reads and $\approx 3.6\text{ ms}$ for updates due to relational join reconstruction and client-server TCP/IP round-trips.
 
 However, unlike ObjectDB's evaluation tier, PostgreSQL imposes no artificial entity limit and completes the full $1\,000\,000$-player benchmark without restriction. It remains a solid choice when shared multi-process access or standard SQL tooling is required.
 
 \subsubsection{ObjectDB}
-ObjectDB aligns closest with the conceptual domain model and eliminates the impedance mismatch almost entirely. Using standard JPA annotations (\texttt{@Entity}, \texttt{@Embeddable}, \texttt{@ElementCollection}, and \texttt{Cascade\-Type.ALL}), complex collections such as player inventories (\texttt{Map<Item, Integer>}) and team rosters are persisted natively via reachability. This direct mapping between objects and pages enables the highest insertion rates in the benchmark for bulk data insertion (up to $15.16\times$ faster than PostgreSQL at $100\text{K}$) as well as rapid, constant-time transactional updates ($0.38$ to $0.49\text{ ms}$). Furthermore, using JPA preserves portability to relational storage systems should architectural requirements evolve.
+ObjectDB aligns closest with the conceptual domain model and eliminates the impedance mismatch almost entirely. Using standard JPA annotations (\texttt{@Entity}, \texttt{@Embeddable}, \texttt{@ElementCollection}, and \texttt{Cascade\-Type.ALL}), complex collections such as player inventories (\texttt{Map<Item, Integer>}) and team rosters are persisted natively via reachability. This direct mapping between objects and pages enables the highest insertion rates in the benchmark for bulk data insertion (up to $12.02\times$ faster than PostgreSQL at $100\text{K}$) as well as rapid, constant-time transactional updates ($0.24$ to $0.30\text{ ms}$). Furthermore, using JPA preserves portability to relational storage systems should architectural requirements evolve.
 
 However, ObjectDB has a notable drawback. Its commercial licensing model limits the free edition to 1 million persistent entity instances and 10 persistable classes. Given that each \texttt{Player} entity can have up to 10 distinct \texttt{Team} entities, scaling to support 1 million players results in approximately 6.5 million entity objects hitting the strict limit imposed by the license.
 
 \subsubsection{ObjectBox}
-ObjectBox is built for ultra-low-latency embedded persistence, and the empirical results confirm its strength on read-heavy workloads. Powered by a native C++ storage engine, memory-mapped file I/O, and zero-copy FlatBuffers serialization, it achieves sub-millisecond point retrievals ($0.17$ to $0.44\text{ ms}$) that remain invariant from $1\text{K}$ to $1\text{M}$ players, outperforming PostgreSQL by up to $8.53\times$ and ObjectDB by up to $3.00\times$.
+ObjectBox is built for ultra-low-latency embedded persistence, and the empirical results confirm its strength on read-heavy workloads. Powered by a native C++ storage engine, memory-mapped file I/O, and zero-copy FlatBuffers serialization, it achieves sub-millisecond median point retrievals from $1\text{K}$ to $1\text{M}$ players ($0.11$ to $0.64\text{ ms}$), outperforming PostgreSQL by up to $11.8\times$ and ObjectDB by up to $2.6\times$.
 
 Its main limitations stem from its data model expressiveness and proprietary API. Because ObjectBox does not natively support embedded key-value maps, inventories must be manually normalized into auxiliary \texttt{InventoryEntry} entities linked via \texttt{ToOne} and \texttt{ToMany} relationships, making bulk inserts slower than ObjectDB. Nevertheless, once the store directory is cleanly reset between benchmark runs, ObjectBox scales smoothly up to $1\,000\,000$ players ($36.75\text{M}$ interconnected entities) without hitting the licensing restrictions that block ObjectDB.
 
 \section{Overall Assessment: Pros and Cons}
-Performance test results from our benchmarks demonstrate that, \textbf{for our RPG application domain, object-oriented database management systems are clearly the preferred technology over traditional relational systems like PostgreSQL.} Since player profiles consist of deeply nested object graphs, such as collections of teams, ordered rosters, and item inventories that are accessed and modified as coherent units, eliminating the impedance mismatch between object-oriented and relational systems yields significant gains in data persistence, with individual operations executing in under a millisecond. Nevertheless, PostgreSQL, ObjectDB, and ObjectBox each entail distinct operational trade-offs regarding licensing, memory footprint, and horizontal scalability that must be carefully considered for production deployment.
+Performance test results from our benchmarks demonstrate that, \textbf{for our RPG application domain, object-oriented database management systems are clearly the preferred technology over traditional relational systems like PostgreSQL.} Since player profiles consist of deeply nested object graphs, such as collections of teams, ordered rosters, and item inventories that are accessed and modified as coherent units, eliminating the impedance mismatch between object-oriented and relational systems yields significant gains in data persistence, with most individual operations executing in under a millisecond. Nevertheless, PostgreSQL, ObjectDB, and ObjectBox each entail distinct operational trade-offs regarding licensing, memory footprint, and horizontal scalability that must be carefully considered for production deployment.
 
 \subsection{Comparison table}
 
@@ -1316,15 +1317,15 @@ Table~\ref{tab:overall_comparison} contrasts the three evaluated systems across 
         \addlinespace[4pt]
         \textbf{API \& Standard Compliance}     & Standard SQL / JDBC                                                            & Standard JPA / JPQL                                                              & Proprietary generated API and typed query builder                                 \\
         \addlinespace[4pt]
-        \textbf{Bulk Insertion Rate}            & Baseline ($54.97\text{ s}$ at $100\text{K}$, $597.85\text{ s}$ at $1\text{M}$) & \textbf{Fastest} ($9.56\times$ to $15.16\times$ faster than PostgreSQL)          & Fast ($1.27\times$ to $2.76\times$ faster than PostgreSQL, slower than ObjectDB)  \\
+        \textbf{Bulk Insertion Rate}            & Baseline ($49.09\text{ s}$ at $100\text{K}$, $573.84\text{ s}$ at $1\text{M}$) & \textbf{Fastest} ($8.12\times$ to $12.02\times$ faster than PostgreSQL)          & Fast ($1.38\times$ to $1.79\times$ faster than PostgreSQL, slower than ObjectDB)  \\
         \addlinespace[4pt]
-        \textbf{Point Read (GET) Latency}       & Moderate ($1.45$ to $1.73\text{ ms}$, join \& IPC overhead)                    & Low ($0.51$ to $0.70\text{ ms}$)                                                 & \textbf{Lowest} ($0.17$ to $0.44\text{ ms}$)                                      \\
+        \textbf{Point Read (GET) Latency}       & Moderate ($1.30$ to $1.59\text{ ms}$ up to $100\text{K}$, $5.14\text{ ms}$ at $1\text{M}$, join \& IPC overhead)                    & Low ($0.29$ to $0.37\text{ ms}$)                                                 & \textbf{Lowest} ($0.11$ to $0.64\text{ ms}$)                                      \\
         \addlinespace[4pt]
-        \textbf{Update Latency}                 & Moderate ($1.77$ to $1.88\text{ ms}$, network \& WAL sync)                     & \textbf{Lowest at scale} ($0.38$ to $0.49\text{ ms}$)                            & Very low ($0.42$ to $0.85\text{ ms}$)                                             \\
+        \textbf{Update Latency}                 & Moderate ($3.64$ to $4.36\text{ ms}$, network \& WAL sync)                     & \textbf{Lowest} ($0.24$ to $0.30\text{ ms}$)                            & Very low ($0.30$ to $0.41\text{ ms}$)                                             \\
         \addlinespace[4pt]
-        \textbf{Delete Latency}                 & Moderate ($4.19$ to $4.65\text{ ms}$, multi-table cascade)                      & \textbf{Lowest} ($0.39$ to $0.66\text{ ms}$, cascading)                          & Low ($1.07$ to $1.95\text{ ms}$)                      \\
+        \textbf{Delete Latency}                 & Moderate ($5.83$ to $6.61\text{ ms}$, multi-table cascade)                      & \textbf{Lowest} ($0.29$ to $0.58\text{ ms}$, cascading)                          & Low ($0.91$ to $1.41\text{ ms}$ up to $100\text{K}$, $4.28\text{ ms}$ at $1\text{M}$)                      \\
         \addlinespace[4pt]
-        \textbf{Multi-criteria Search}          & \textbf{Fastest at scale} ($37.0$--$52.7\text{ ms}$ at $100\text{K}$, $270.7$--$379.3\text{ ms}$ at $1\text{M}$) & Moderate ($74.0$--$261.3\text{ ms}$ at $100\text{K}$)                            & Fastest at $1\text{K}$ ($0.69$--$1.12\text{ ms}$), slower at scale ($1.03$--$1.50\text{ s}$ at $1\text{M}$) \\
+        \textbf{Multi-criteria Search}          & \textbf{Fastest at scale} ($55.0$--$79.6\text{ ms}$ at $100\text{K}$, $360.7$--$580.5\text{ ms}$ at $1\text{M}$) & Moderate ($86.8$--$284.2\text{ ms}$ at $100\text{K}$)                            & Fastest at $1\text{K}$ ($0.81$--$1.12\text{ ms}$), slower at scale ($1.14$--$1.65\text{ s}$ at $1\text{M}$) \\
         \addlinespace[4pt]
         \textbf{Scalability Limit (1M Players)} & \textbf{Completed} without restriction                                         & Blocked by free license ($1\text{M}$ entity cap)                                 & \textbf{Completed} without restriction                                     \\
         \addlinespace[4pt]
@@ -1344,43 +1345,43 @@ Table~\ref{tab:overall_comparison} contrasts the three evaluated systems across 
     \item \textbf{PostgreSQL:}
         \begin{itemize}
             \item \emph{Pros:} Proven scalability up to and beyond $1\,000\,000$ player profiles; standardized SQL ecosystem and mature migration/monitoring tools; open-source with no artificial entity caps.
-            \item \emph{Cons:} Severe object-relational impedance mismatch requiring 3NF decomposition across four tables; an order-of-magnitude slower bulk ingestion ($54.97\text{ s}$ vs.\ $3.63\text{ s}$ at $100\text{K}$); persistent $\approx 1.45$ to $1.88\text{ ms}$ latency floor on single-profile reads and updates due to relational joins and TCP/IP round-trips.
+            \item \emph{Cons:} Severe object-relational impedance mismatch requiring 3NF decomposition across four tables; an order-of-magnitude slower bulk ingestion than ObjectDB ($49.09\text{ s}$ vs.\ $4.08\text{ s}$ at $100\text{K}$); persistent latency floor of $\approx 1.3\text{ ms}$ on single-profile reads and $\approx 3.6\text{ ms}$ on updates due to relational joins and TCP/IP round-trips.
         \end{itemize}
 
     \item \textbf{ObjectDB:}
         \begin{itemize}
-            \item \emph{Pros:} Eliminates impedance mismatch via standard JPA annotations, native \texttt{@ElementCollection} maps, and persistence by reachability; highest bulk ingestion throughput ($27\,582\text{ players/s}$ at $100\text{K}$) and lowest update latency at scale ($0.38$ to $0.49\text{ ms}$); smooth portability path to relational databases via JPA/JPQL.
+            \item \emph{Pros:} Eliminates impedance mismatch via standard JPA annotations, native \texttt{@ElementCollection} maps, and persistence by reachability; highest bulk ingestion throughput ($24\,486\text{ players/s}$ at $100\text{K}$) and lowest update latency ($0.24$ to $0.30\text{ ms}$); smooth portability path to relational databases via JPA/JPQL.
             \item \emph{Cons:} Commercial license restricts the free edition to $1\,000\,000$ persistent entity instances and $10$ classes (preventing the $1\text{M}$-player benchmark); JVM-only ecosystem.
         \end{itemize}
 
     \item \textbf{ObjectBox:}
         \begin{itemize}
-            \item \emph{Pros:} Proven scalability up to and beyond $1\,000\,000$ player profiles; sub-millisecond point retrieval latency ($0.17$ to $0.44\text{ ms}$) that remains nearly invariant up to $1\text{M}$ players thanks to memory-mapped I/O and FlatBuffers; cross-language native engine ideal for resource-constrained devices; compile-time type safety via generated query builders.
+            \item \emph{Pros:} Proven scalability up to and beyond $1\,000\,000$ player profiles; sub-millisecond median point retrieval latency up to $1\text{M}$ players ($0.11$ to $0.64\text{ ms}$) thanks to memory-mapped I/O and FlatBuffers; cross-language native engine ideal for resource-constrained devices; compile-time type safety via generated query builders.
             \item \emph{Cons:} Proprietary, non-standard API causing vendor lock-in; lacks native key-value map storage (requiring auxiliary \texttt{InventoryEntry} entities); no cascading removal, so every sub-object of a player must be deleted explicitly.
         \end{itemize}
 \end{itemize}
 
 \subsection{Usage recommendations}
 
-Based on our experimental results, object-oriented databases outperform PostgreSQL across all fundamental operational requirements specific to our domain: role-playing games (RPG). The choice between the systems evaluated depends primarily on the scale of deployment and operational constraints:
+Based on our experimental results, object-oriented databases outperform PostgreSQL on all the single-player operations of our domain, role-playing games (RPG), while PostgreSQL remains the fastest for searches across the whole player base at scale. The choice between the systems evaluated depends primarily on the scale of deployment and operational constraints:
 
 \begin{enumerate}
     \item \textbf{ObjectDB - The best choice for the core Java RPG application:}
-        For a stateful Java game server managing complex, write-intensive player profiles, ObjectDB is the best solution. It maps the conceptual domain model directly without normalization overhead (supporting native \texttt{Map<Item, Integer>} inventories and reachability persistence), achieves the highest bulk ingestion rate ($15.16\times$ faster than PostgreSQL at $100\text{K}$ players), and delivers constant sub-millisecond transactional updates ($0.38$ to $0.49\text{ ms}$). Furthermore, its reliance on standard JPA preserves portability to relational engines if architectural requirements ever change. It is essential to note that the inability to complete the $1\text{M}$-player benchmark ($6.5\text{M}$ entities) is strictly a commercial limitation imposed by the free evaluation license ($1\text{M}$-entity cap) rather than an architectural or scalability bottleneck: up to $100\text{K}$ players ($650\,000$ entities), ObjectDB exhibits strictly linear $O(N)$ scaling, confirming that a licensed deployment would handle full production scale without degradation.
+        For a stateful Java game server managing complex, write-intensive player profiles, ObjectDB is the best solution. It maps the conceptual domain model directly without normalization overhead (supporting native \texttt{Map<Item, Integer>} inventories and reachability persistence), achieves the highest bulk ingestion rate ($12.02\times$ faster than PostgreSQL at $100\text{K}$ players), and delivers constant sub-millisecond transactional updates ($0.24$ to $0.30\text{ ms}$). Furthermore, its reliance on standard JPA preserves portability to relational engines if architectural requirements ever change. It is essential to note that the inability to complete the $1\text{M}$-player benchmark ($6.5\text{M}$ entities) is strictly a commercial limitation imposed by the free evaluation license ($1\text{M}$-entity cap) rather than an architectural or scalability bottleneck: up to $100\text{K}$ players ($650\,000$ entities), ObjectDB exhibits nearly linear $O(N)$ insertion scaling, which suggests that a licensed deployment would also handle larger scales, although we could not verify it.
 
     \item \textbf{ObjectBox - The best choice for read-heavy client or mobile deployments:}
-        When the application targets resource-constrained client devices, mobile platforms, or offline-first local caches where ultra-fast profile loading is paramount, ObjectBox is the strongest candidate. Thanks to its native C++ engine, memory-mapped I/O, and zero-copy FlatBuffers serialization, it achieves the lowest point retrieval latency ($0.17$ to $0.44\text{ ms}$, up to $8.53\times$ faster than PostgreSQL) with virtually zero degradation up to $1\text{M}$ players, at the cost of a proprietary API and manual map decomposition.
+        When the application targets resource-constrained client devices, mobile platforms, or offline-first local caches where ultra-fast profile loading is paramount, ObjectBox is the strongest candidate. Thanks to its native C++ engine, memory-mapped I/O, and zero-copy FlatBuffers serialization, it achieves the lowest point retrieval latency ($0.11$ to $0.64\text{ ms}$, up to $11.8\times$ faster than PostgreSQL) and stays below one millisecond up to $1\text{M}$ players, at the cost of a proprietary API and manual map decomposition.
 
     \item \textbf{PostgreSQL - Reserved for multi-process concurrency and SQL analytical workloads:}
-        Although PostgreSQL suffers from severe impedance mismatch and a persistent $\approx 1.45$ to $1.88\text{ ms}$ latency floor due to relational joins and TCP/IP round-trips, it scales reliably to $1\text{M}$ players without licensing caps while supporting true multi-process concurrency. While ObjectBox also reaches the $1\text{M}$-player scale without entity limits, it remains restricted to a single host process. Consequently, PostgreSQL should be preferred over an OODBMS for this application when multiple independent services require concurrent access to the database or when standard SQL analytical querying across the player base is needed.
+        Although PostgreSQL suffers from severe impedance mismatch and a persistent latency floor ($\approx 1.3\text{ ms}$ for reads, $\approx 3.6\text{ ms}$ for updates) due to relational joins and TCP/IP round-trips, it scales reliably to $1\text{M}$ players without licensing caps while supporting true multi-process concurrency. While ObjectBox also reaches the $1\text{M}$-player scale without entity limits, it remains restricted to a single host process. Consequently, PostgreSQL should be preferred over an OODBMS for this application when multiple independent services require concurrent access to the database or when standard SQL analytical querying across the player base is needed.
 \end{enumerate}
 
 \section{Conclusion}
 In this project, we investigated the theoretical foundations, architectural trade-offs, and empirical performance of Object-Oriented Database Management Systems (OODBMS) through a comparative evaluation of \textbf{ObjectDB} and \textbf{ObjectBox} against a traditional relational baseline, \textbf{PostgreSQL}. By modeling a role-playing game (RPG) domain characterized by deeply nested player profiles combining team hierarchies, ordered rosters, and item inventories, we evaluated how directly persisting object graphs compares to decomposing them into normalized Third Normal Form (3NF) relational tables.
 
-Our experimental results across datasets ranging from $1\,000$ to $1\,000\,000$ players confirm that eliminating the \emph{object-relational impedance mismatch} yields substantial performance gains for graph-centric workloads.
+Our experimental results across datasets ranging from $1\,000$ to $1\,000\,000$ players confirm that eliminating the \emph{object-relational impedance mismatch} yields substantial performance gains for operations on a single player graph, while PostgreSQL remains faster for searches across all players at scale.
 
-Finally, \textbf{object-oriented databases prove to be the technology of choice for our RPG application domain}. For a stateful Java backend managing complex, write-intensive player graphs, \textbf{ObjectDB} offers the optimal combination of ingestion speed, transparent dirty tracking, and JPA standard portability; while the free evaluation edition is capped at one million entities, its strictly linear $O(N)$ scaling up to $100\text{K}$ players confirms that this boundary is purely commercial rather than technical, and that a licensed instance would sustain full-scale production workloads. Conversely, for read-heavy client-side, mobile, or offline-first deployments where sub-millisecond profile loading is paramount, \textbf{ObjectBox} stands out as the ideal storage engine. Future work could explore evaluating ObjectDB under an enterprise license and in client-server mode at multi-million-entity scale.
+Finally, \textbf{object-oriented databases prove to be the technology of choice for our RPG application domain}. For a stateful Java backend managing complex, write-intensive player graphs, \textbf{ObjectDB} offers the optimal combination of ingestion speed, transparent dirty tracking, and JPA standard portability; while the free evaluation edition is capped at one million entities, its nearly linear $O(N)$ insertion scaling up to $100\text{K}$ players suggests that this boundary is commercial rather than technical. Conversely, for read-heavy client-side, mobile, or offline-first deployments where sub-millisecond profile loading is paramount, \textbf{ObjectBox} stands out as the ideal storage engine. Future work could explore evaluating ObjectDB under an enterprise license and in client-server mode at multi-million-entity scale.
 
 \section{Bibliography}
 

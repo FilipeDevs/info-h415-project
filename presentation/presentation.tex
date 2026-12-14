@@ -936,7 +936,7 @@ Player player = playerBox
     \end{center}
 
     \begin{itemize}
-        \item \textbf{Same machine}: Ryzen 9 9900X, 64\,GB RAM, NVMe SSD, Windows 11, JDK 25
+        \item \textbf{Same machine}: Ryzen 5 9600X, 32\,GB RAM, NVMe SSD, Windows 11, JDK 25
         \item \textbf{Same JVM process}, one system after the other, never at the same time
         \item PostgreSQL pays a \textbf{network round-trip}, the embedded ones do not:
               not a bias, a \textbf{property we study}
@@ -979,7 +979,7 @@ Player player = playerBox
             \begin{block}{Timing}
                 \footnotesize
                 \begin{itemize}
-                    \item \textbf{6 runs}: 1 warm-up (ignored), then the \textbf{mean of 5}
+                    \item \textbf{6 runs}: 1 warm-up (ignored), then the \textbf{median of 5}
                     \item \texttt{System.nanoTime()} around the DAO call, \textbf{commit included}
                     \item Loading JSON and emptying the DB are \textbf{not} timed
                 \end{itemize}
@@ -991,7 +991,7 @@ Player player = playerBox
                 \begin{itemize}
                     \item Fixed seed: \textbf{same players}, same order, for all three
                     \item Object caches \textbf{cleared} before each read
-                    \item OS and server caches stay \textbf{warm}, as on a running server
+                    \item OS and server caches are \textbf{not flushed}, as on a running server
                 \end{itemize}
             \end{block}
         \end{column}
@@ -1032,9 +1032,9 @@ Player player = playerBox
     \begin{itemize}
         \setlength{\itemsep}{0.6em}
         \item \textbf{Only 5 measured runs}, no confidence interval\\
-              {\small $\Rightarrow$ do not over-read gaps of a few hundredths of a ms}
-        \item \textbf{One machine, one client}\\
-              {\small $\Rightarrow$ says nothing about concurrent access, where PostgreSQL should do better}
+              {\small $\Rightarrow$ median, so one slow run does not decide; ignore gaps of a few hundredths of a ms}
+        \item \textbf{One machine (32\,GB RAM), one client}\\
+              {\small $\Rightarrow$ less stable timings at 1M players; nothing about concurrent access}
         \item \textbf{PostgreSQL in Docker on Windows}\\
               {\small $\Rightarrow$ each round-trip costs more, mostly visible on \texttt{GET} and \texttt{UPDATE}}
         \item \textbf{No performance tuning}\\
@@ -1051,7 +1051,7 @@ Player player = playerBox
 
 \begin{frame}{Results: Overview}
     \small
-    Average time in ms over the 5 measured runs. \textbf{Bold} = fastest at that size.
+    Median time in ms over the 5 measured runs. \textbf{Bold} = fastest at that size.
 
     \begin{center}
         \scriptsize
@@ -1064,19 +1064,19 @@ Player player = playerBox
             \textbf{Operation} & \textcolor{pgcol}{\textbf{PostgreSQL}} & \textcolor{odbcol}{\textbf{ObjectDB}} & \textcolor{obxcol}{\textbf{ObjectBox}}
                                & \textcolor{pgcol}{\textbf{PostgreSQL}} & \textcolor{obxcol}{\textbf{ObjectBox}} \\
             \midrule
-            Insert all players & 54\,971 & \textbf{3\,626} & 19\,908 & 597\,849 & \textbf{307\,504} \\
-            GET one profile    & 1.52 & 0.70 & \textbf{0.44} & 1.51 & \textbf{0.35} \\
-            UPDATE password    & 1.77 & 0.47 & \textbf{0.43} & 1.88 & \textbf{0.85} \\
-            DELETE one player  & 4.19 & \textbf{0.49} & 1.40 & 4.26 & \textbf{1.95} \\
-            SEARCH\_LEG        & \textbf{52.67} & 261.33 & 141.63 & \textbf{379.34} & 1\,496.36 \\
-            SEARCH\_ACT        & \textbf{36.99} & 73.97 & 97.37 & \textbf{270.72} & 1\,032.26 \\
+            Insert all players & 49\,092 & \textbf{4\,084} & 27\,440 & 573\,839 & \textbf{337\,251} \\
+            GET one profile    & 1.42 & 0.32 & \textbf{0.25} & 5.14 & \textbf{0.64} \\
+            UPDATE password    & 3.64 & \textbf{0.30} & 0.32 & 3.96 & \textbf{0.41} \\
+            DELETE one player  & 6.12 & \textbf{0.35} & 1.41 & 6.57 & \textbf{4.28} \\
+            SEARCH\_LEG        & \textbf{79.57} & 284.18 & 161.46 & \textbf{580.53} & 1\,648.34 \\
+            SEARCH\_ACT        & \textbf{54.95} & 86.81 & 112.56 & \textbf{360.69} & 1\,137.46 \\
             \bottomrule
         \end{tabular}}
     \end{center}
 
     \begin{itemize}
-        \item \textbf{One player at a time: object DBs win}. Inserts up to $15\times$ faster (ObjectDB),
-              reads and updates $2\times$ to $8.5\times$.
+        \item \textbf{One player at a time: object DBs win}. Inserts up to $12\times$ faster (ObjectDB),
+              reads and updates $4\times$ to $16\times$.
         \item \textbf{Searches across all players: PostgreSQL wins} once the data grows.
         \item \textbf{No ObjectDB at 1M}: free edition capped at 1M entities ($\approx$ 6.5M needed).
     \end{itemize}
@@ -1094,11 +1094,11 @@ Player player = playerBox
                     width=\linewidth, height=5.2cm, ymode=log,
                         title={Insert all players (log-log)}, xlabel={Players}, ylabel={Time (ms)},
                         ymin=20, ymax=1.5e6, legend pos=south east]
-                    \addplot[pg]  coordinates {(1000,454.24) (10000,4828.68) (100000,54970.87) (1000000,597849.02)};
+                    \addplot[pg]  coordinates {(1000,414.58) (10000,4161.44) (100000,49092.11) (1000000,573839.38)};
                     \addlegendentry{PostgreSQL}
-                    \addplot[odb] coordinates {(1000,47.50) (10000,402.68) (100000,3625.50)};
+                    \addplot[odb] coordinates {(1000,51.05) (10000,415.64) (100000,4083.95)};
                     \addlegendentry{ObjectDB}
-                    \addplot[obx] coordinates {(1000,356.94) (10000,2218.64) (100000,19908.30) (1000000,307503.88)};
+                    \addplot[obx] coordinates {(1000,300.06) (10000,2636.08) (100000,27440.05) (1000000,337251.21)};
                     \addlegendentry{ObjectBox}
                 \end{axis}
             \end{tikzpicture}
@@ -1106,10 +1106,10 @@ Player player = playerBox
         \begin{column}{0.46\textwidth}
             \begin{itemize}
                 \item All three grow \textbf{linearly} with $N$ (parallel lines)
-                \item \textcolor{odbcol}{\textbf{ObjectDB}}: fastest, \textbf{$9.6\times$ to $15.2\times$} PostgreSQL\\
-                      {\footnotesize $\approx$ 27\,600 players/s at 100K}
-                \item \textcolor{obxcol}{\textbf{ObjectBox}}: $1.3\times$ to $2.8\times$ PostgreSQL,
-                      but \textbf{$5.5\times$ to $7.5\times$ slower} than ObjectDB
+                \item \textcolor{odbcol}{\textbf{ObjectDB}}: fastest, \textbf{$8\times$ to $12\times$} PostgreSQL\\
+                      {\footnotesize $\approx$ 24\,500 players/s at 100K}
+                \item \textcolor{obxcol}{\textbf{ObjectBox}}: $1.4\times$ to $1.8\times$ PostgreSQL,
+                      but \textbf{$5.9\times$ to $6.7\times$ slower} than ObjectDB
                 \item \textcolor{pgcol}{\textbf{PostgreSQL}}: $\approx$ 1\,700 players/s at 1M, \textbf{10 min} for 1M players
             \end{itemize}
         \end{column}
@@ -1134,39 +1134,39 @@ Player player = playerBox
                     tick label style={font=\tiny}, label style={font=\scriptsize},
                     title style={font=\scriptsize\bfseries}, legend style={font=\tiny, draw=gray!50},
                     width=4.3cm, height=3.4cm, ymin=0]
-                \nextgroupplot[title={GET}, ylabel={Time (ms)}, ymax=2.2,
+                \nextgroupplot[title={GET}, ylabel={Time (ms)}, ymax=6,
                     legend to name=pointlegend, legend columns=3]
-                    \addplot[pg]  coordinates {(1000,1.73) (10000,1.45) (100000,1.52) (1000000,1.51)};
+                    \addplot[pg]  coordinates {(1000,1.59) (10000,1.30) (100000,1.42) (1000000,5.14)};
                     \addlegendentry{PostgreSQL}
-                    \addplot[odb] coordinates {(1000,0.65) (10000,0.51) (100000,0.70)};
+                    \addplot[odb] coordinates {(1000,0.37) (10000,0.29) (100000,0.32)};
                     \addlegendentry{ObjectDB}
-                    \addplot[obx] coordinates {(1000,0.24) (10000,0.17) (100000,0.44) (1000000,0.35)};
+                    \addplot[obx] coordinates {(1000,0.18) (10000,0.11) (100000,0.25) (1000000,0.64)};
                     \addlegendentry{ObjectBox}
-                \nextgroupplot[title={UPDATE}, ymax=2.2]
-                    \addplot[pg]  coordinates {(1000,1.79) (10000,1.84) (100000,1.77) (1000000,1.88)};
-                    \addplot[odb] coordinates {(1000,0.49) (10000,0.38) (100000,0.47)};
-                    \addplot[obx] coordinates {(1000,0.42) (10000,0.52) (100000,0.43) (1000000,0.85)};
-                \nextgroupplot[title={DELETE}, ymax=5]
-                    \addplot[pg]  coordinates {(1000,4.65) (10000,4.33) (100000,4.19) (1000000,4.26)};
-                    \addplot[odb] coordinates {(1000,0.66) (10000,0.39) (100000,0.49)};
-                    \addplot[obx] coordinates {(1000,1.07) (10000,1.21) (100000,1.40) (1000000,1.95)};
+                \nextgroupplot[title={UPDATE}, ymax=6]
+                    \addplot[pg]  coordinates {(1000,4.36) (10000,3.68) (100000,3.64) (1000000,3.96)};
+                    \addplot[odb] coordinates {(1000,0.28) (10000,0.24) (100000,0.30)};
+                    \addplot[obx] coordinates {(1000,0.30) (10000,0.35) (100000,0.32) (1000000,0.41)};
+                \nextgroupplot[title={DELETE}, ymax=8]
+                    \addplot[pg]  coordinates {(1000,6.61) (10000,5.83) (100000,6.12) (1000000,6.57)};
+                    \addplot[odb] coordinates {(1000,0.58) (10000,0.29) (100000,0.35)};
+                    \addplot[obx] coordinates {(1000,0.91) (10000,1.05) (100000,1.41) (1000000,4.28)};
             \end{groupplot}
         \end{tikzpicture}\\[-0.2em]
         \pgfplotslegendfromname{pointlegend}
     \end{center}
 
     \begin{itemize}
-        \item \textbf{Almost flat from 1K to 1M}: indexes keep one lookup cheap
-        \item \textcolor{obxcol}{\textbf{GET}}: ObjectBox fastest, \textbf{0.17--0.44\,ms} ($3.5\times$ to $8.5\times$ PostgreSQL)
+        \item \textbf{Almost flat up to 100K}: cheap indexed lookups; at 1M, likely disk reads
+        \item \textcolor{obxcol}{\textbf{GET}}: ObjectBox fastest, \textbf{0.11--0.64\,ms} ($5.7\times$ to $11.8\times$ PostgreSQL)
         \item \textcolor{odbcol}{\textbf{DELETE}}: ObjectDB fastest (one cascading \texttt{em.remove()});
               ObjectBox deletes $\approx$ 37 objects by hand
-        \item \textcolor{pgcol}{\textbf{PostgreSQL}}: 1.5 to 4\,ms floor, socket round-trip + joins or 4 \texttt{DELETE}s
+        \item \textcolor{pgcol}{\textbf{PostgreSQL}}: 1.3 to 6\,ms floor, socket round-trip + joins or 4 \texttt{DELETE}s
     \end{itemize}
 \end{frame}
 
 \begin{frame}{Results: Searches Across All Players}
     \small
-    {\footnotesize \texttt{SEARCH\_LEG}: players owning a legendary Pokémon in \textbf{any team} \hfill
+    {\footnotesize \texttt{SEARCH\_LEG}: players owning a legendary Pokémon in \textbf{any team}\\
     \texttt{SEARCH\_ACT}: legendary \textbf{Dragon} in the \textbf{active team}}
 
     \begin{center}
@@ -1179,24 +1179,24 @@ Player player = playerBox
                     width=5.4cm, height=3.6cm, ymode=log, ymin=0.5, ymax=2500]
                 \nextgroupplot[title={SEARCH\_LEG (log-log)}, ylabel={Time (ms)},
                     legend to name=searchlegend, legend columns=3]
-                    \addplot[pg]  coordinates {(1000,1.77) (10000,9.31) (100000,52.67) (1000000,379.34)};
+                    \addplot[pg]  coordinates {(1000,1.81) (10000,10.95) (100000,79.57) (1000000,580.53)};
                     \addlegendentry{PostgreSQL}
-                    \addplot[odb] coordinates {(1000,5.30) (10000,31.20) (100000,261.33)};
+                    \addplot[odb] coordinates {(1000,6.24) (10000,27.21) (100000,284.18)};
                     \addlegendentry{ObjectDB}
-                    \addplot[obx] coordinates {(1000,1.12) (10000,13.81) (100000,141.63) (1000000,1496.36)};
+                    \addplot[obx] coordinates {(1000,1.12) (10000,13.89) (100000,161.46) (1000000,1648.34)};
                     \addlegendentry{ObjectBox}
                 \nextgroupplot[title={SEARCH\_ACT (log-log)}]
-                    \addplot[pg]  coordinates {(1000,2.08) (10000,13.19) (100000,36.99) (1000000,270.72)};
-                    \addplot[odb] coordinates {(1000,1.60) (10000,6.77) (100000,73.97)};
-                    \addplot[obx] coordinates {(1000,0.69) (10000,9.00) (100000,97.37) (1000000,1032.26)};
+                    \addplot[pg]  coordinates {(1000,2.01) (10000,12.63) (100000,54.95) (1000000,360.69)};
+                    \addplot[odb] coordinates {(1000,1.51) (10000,5.70) (100000,86.81)};
+                    \addplot[obx] coordinates {(1000,0.81) (10000,9.60) (100000,112.56) (1000000,1137.46)};
             \end{groupplot}
         \end{tikzpicture}\\[-0.2em]
         \pgfplotslegendfromname{searchlegend}
     \end{center}
 
     \begin{itemize}
-        \item Small data: ObjectBox fastest at 1K (up to $3\times$ PostgreSQL)
-        \item \textbf{From 100K on, PostgreSQL wins}: $\approx 4\times$ faster than ObjectBox at 1M
+        \item Small data: ObjectBox fastest at 1K (up to $2.5\times$ PostgreSQL)
+        \item \textbf{From 100K on, PostgreSQL wins}: $\approx 3\times$ faster than ObjectBox at 1M
         \item Object DBs follow links \textbf{player by player} (36.75M objects at 1M);
               PostgreSQL runs \textbf{set-oriented joins}
     \end{itemize}
@@ -1210,7 +1210,7 @@ Player player = playerBox
                 \footnotesize
                 \begin{itemize}
                     \item Impedance mismatch: 4 tables per player\\
-                          $\Rightarrow$ 55\,s vs.\ 3.6\,s (ObjectDB) to insert 100K
+                          $\Rightarrow$ 49\,s vs.\ 4.1\,s (ObjectDB) to insert 100K
                     \item Socket round-trip on every call
                     \item[\textcolor{blue_hl_bg_2}{+}] Best at \textbf{large searches}, \textbf{no size limit}
                 \end{itemize}
@@ -1291,19 +1291,19 @@ Player player = playerBox
 \begin{frame}{Overall Assessment: Which One to Use}
     \small
     \begin{block}{\textcolor{odbcol}{ObjectDB}: a Java game server}
-        Write-heavy player profiles, stored as they are: fastest inserts ($15\times$ PostgreSQL at 100K),
+        Write-heavy player profiles, stored as they are: fastest inserts ($12\times$ PostgreSQL at 100K),
         sub-ms updates, and JPA keeps the door open to a relational DB.\\
-        {\footnotesize The 1M stop is the \textbf{licence}, not the engine: scaling stays linear up to 100K.}
+        {\footnotesize The 1M stop is the \textbf{licence}: insertion scales almost linearly up to 100K.}
     \end{block}
 
     \begin{block}{\textcolor{obxcol}{ObjectBox}: on the device (mobile, offline cache)}
-        Fastest profile loading (0.17--0.44\,ms, up to $8.5\times$ PostgreSQL), flat up to 1M players.\\
+        Fastest profile loading (0.11--0.64\,ms, up to $11.8\times$ PostgreSQL), sub-ms up to 1M players.\\
         {\footnotesize Price: own API, maps split by hand.}
     \end{block}
 
     \begin{block}{\textcolor{pgcol}{PostgreSQL}: shared access and analytics}
         Several services using the same data, or SQL queries across all players.\\
-        {\footnotesize Price: impedance mismatch, $\approx$ 1.5--1.9\,ms floor on reads and updates.}
+        {\footnotesize Price: impedance mismatch, floor of $\approx$ 1.3\,ms on reads, 3.6\,ms on updates.}
     \end{block}
 \end{frame}
 
