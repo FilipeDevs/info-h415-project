@@ -27,7 +27,7 @@ import ulb.object_db_model.Player;
 public class Main {
 
     // Connection configuration for the Database systems
-    private static final String PG_URL = "jdbc:postgresql://localhost:5432/pokemon_db?reRewriteBatchedInserts=true";
+    private static final String PG_URL = "jdbc:postgresql://localhost:5432/pokemon_db?reWriteBatchedInserts=true";
     private static final String PG_USER = "postgres";
     private static final String PG_PASSWORD = "postgres_password";
     private static final String OBJECTDB_PATH = "db/objectdb_benchmark.odb";
@@ -174,7 +174,16 @@ public class Main {
         try (FileReader reader = new FileReader(filePath)) {
             Type listType = new TypeToken<ArrayList<Player>>() {
             }.getType();
-            return GSON.fromJson(reader, listType);
+            List<Player> players = GSON.fromJson(reader, listType);
+            // Gson duplicates currentTeam: point it back to the instance in teams,
+            // otherwise ObjectDB stores the active team twice
+            for (Player player : players) {
+                player.getTeams().stream()
+                        .filter(team -> team.getName().equals(player.getCurrentTeam().getName()))
+                        .findFirst()
+                        .ifPresent(player::setCurrentTeam);
+            }
+            return players;
         } catch (IOException e) {
             throw new RuntimeException("Unable to read the dataset " + filePath, e);
         }

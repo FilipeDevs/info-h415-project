@@ -1,7 +1,7 @@
 \documentclass{beamer}
 \input{FrontMatter/preamble.tex}
 \usetheme{ULB}
-\usetikzlibrary{positioning, arrows.meta, fit, backgrounds, shapes.geometric}
+\usetikzlibrary{positioning, arrows.meta, fit, backgrounds, shapes.geometric, shapes.multipart}
 \usepackage{listings}
 \usepackage{booktabs}
 \usepackage{pgfplots}
@@ -738,7 +738,81 @@ Player player = playerBox
     \end{itemize}
 \end{frame}
 
-\begin{frame}{Conceptual schema and data models}
+\begin{frame}{Conceptual Schema: The Domain Model}
+    \small
+    \begin{center}
+        \begin{tikzpicture}[
+                font=\scriptsize,
+                cls/.style={draw, rounded corners=2pt, rectangle split, rectangle split parts=2,
+                rectangle split part fill={blue_hl_bg_1!70,white}, align=left,
+                text width=2.9cm, inner sep=3pt},
+                rel/.style={-{Stealth[length=1.8mm]}, thick, blue_hl_bg_2},
+                lab/.style={font=\scriptsize, text=black}
+            ]
+            \node[cls] (player) at (0,0) {\textbf{Player}
+                \nodepart{second}\underline{playername}\\passwordHash};
+            \node[cls] (team) at (7,0) {\textbf{Team}
+                \nodepart{second}name};
+            \node[cls] (item) at (0,-2.7) {\textbf{Item}
+                \nodepart{second}\underline{id}\\name, description};
+            \node[cls] (poke) at (7,-2.7) {\textbf{Pokemon}
+                \nodepart{second}\underline{id}, name\\type1, type2\\stats, generation\\legendary};
+
+            \draw[rel] ([yshift=2.5mm]player.east) -- node[lab, above] {teams \textbf{1..10}} ([yshift=2.5mm]team.west);
+            \draw[rel] ([yshift=-2.5mm]player.east) -- node[lab, below] {currentTeam \textbf{1}} ([yshift=-2.5mm]team.west);
+            \draw[rel] (player.south) -- node[lab, right, align=left] {inventory \textbf{1..10}\\(item $\rightarrow$ quantity)} (item.north);
+            \draw[rel] (team.south) -- node[lab, left] {members \textbf{1..6}, ordered} (poke.north);
+        \end{tikzpicture}
+    \end{center}
+
+    \begin{itemize}
+        \item \textbf{Player + Teams} = the state of one account; \textbf{Pokemon + Item} = fixed catalog
+        \item The hard parts to store: a \textbf{list} of teams, an \textbf{ordered list} of Pokémon
+              and a \textbf{map} item $\rightarrow$ quantity
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Data Models: Three Ways to Store It}
+    \small
+    \begin{center}
+        \scriptsize
+        \renewcommand{\arraystretch}{1.15}
+        \setlength{\tabcolsep}{4pt}
+        \begin{tabularx}{\linewidth}{>{\bfseries}l
+                >{\raggedright\arraybackslash}X
+                >{\raggedright\arraybackslash}X
+                >{\raggedright\arraybackslash}X}
+            \toprule
+            & \textcolor{pgcol}{\textbf{PostgreSQL}} & \textcolor{odbcol}{\textbf{ObjectDB}} & \textcolor{obxcol}{\textbf{ObjectBox}} \\
+            \midrule
+            Teams        & table \texttt{teams}
+                         & \texttt{List<Team>}, \texttt{@OneToMany}
+                         & \texttt{ToMany<Team>} \\
+            Active team  & foreign key in \texttt{players}
+                         & \texttt{Team}, \texttt{@OneToOne}
+                         & \texttt{ToOne<Team>} \\
+            Team members & table \texttt{team\_members}
+                         & \texttt{List<Pokemon>} inside the \texttt{Team}
+                         & \texttt{ToMany<Pokemon>} \\
+            Inventory    & table \texttt{item\_player}
+                         & \texttt{Map<Item, Integer>} inside the \texttt{Player}
+                         & extra entity \texttt{InventoryEntry} \\
+            Pokemon, Item & two tables, \textbf{shared}
+                         & embedded values, \textbf{copied}
+                         & entities, \textbf{copied} \\
+            \midrule
+            One player is & $\approx$ 31 rows in 4 tables
+                         & a \texttt{Player} and its \texttt{Team}s
+                         & $\approx$ 37 objects \\
+            \bottomrule
+        \end{tabularx}
+    \end{center}
+
+    \begin{itemize}
+        \item \textcolor{pgcol}{\textbf{PostgreSQL}}: 3NF, no duplication, but the object is \textbf{taken apart}
+        \item \textcolor{odbcol}{\textbf{ObjectDB}}: the Java classes \textbf{are} the schema
+        \item \textcolor{obxcol}{\textbf{ObjectBox}}: still objects, but \textbf{no maps}
+    \end{itemize}
 \end{frame}
 
 \begin{frame}{Software architecture: Overview}
@@ -830,7 +904,144 @@ Player player = playerBox
     \end{block}
 \end{frame}
 
-\begin{frame}{Experimentation and benchmarking protocol}
+\begin{frame}{Protocol: Benchmark Setup}
+    \small
+    \textbf{Goal:} any difference should come from the \textbf{database system}, not from the data,
+    the workload or the measurement.
+
+    \begin{center}
+        \scriptsize
+        \renewcommand{\arraystretch}{1.25}
+        \begin{tabularx}{\linewidth}{>{\bfseries}l
+                >{\raggedright\arraybackslash}X
+                >{\raggedright\arraybackslash}X
+                >{\raggedright\arraybackslash}X}
+            \toprule
+            & \textcolor{pgcol}{\textbf{PostgreSQL 18}} & \textcolor{odbcol}{\textbf{ObjectDB 2.8.9}} & \textcolor{obxcol}{\textbf{ObjectBox 3.8.0}} \\
+            \midrule
+            Deployment & Server in Docker, TCP on \texttt{localhost}
+                       & Embedded in the JVM
+                       & Embedded, native core via JNI \\
+            Storage    & Database in the container
+                       & One \texttt{.odb} file
+                       & One directory (limit set to 30\,GB) \\
+            Access     & JDBC
+                       & JPA \texttt{EntityManager}
+                       & \texttt{Box} / query builder \\
+            Reset      & \texttt{TRUNCATE}
+                       & File deleted
+                       & Directory deleted \\
+            \bottomrule
+        \end{tabularx}
+    \end{center}
+
+    \begin{itemize}
+        \item \textbf{Same machine}: Ryzen 9 9900X, 64\,GB RAM, NVMe SSD, Windows 11, JDK 25
+        \item \textbf{Same JVM process}, one system after the other, never at the same time
+        \item PostgreSQL pays a \textbf{network round-trip}, the embedded ones do not:
+              not a bias, a \textbf{property we study}
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Protocol: How We Measure}
+    \small
+    For each size (1K, 10K, 100K, 1M players) and each system:
+    \begin{center}
+        \begin{tikzpicture}[
+                node distance=3.5mm and 3.5mm,
+                font=\scriptsize,
+                timed/.style={draw, rounded corners=2pt, fill=blue_hl_bg_1!60, align=center,
+                minimum height=0.6cm, text width=2.05cm, inner sep=2pt},
+                untimed/.style={timed, dashed, fill=gray!10},
+                arr/.style={-{Stealth[length=1.6mm]}, thick}
+            ]
+            \node[untimed] (init) {Open DB};
+            \node[timed, right=of init] (ins) {INSERT};
+            \node[untimed, right=of ins] (stat) {Refresh statistics};
+            \node[timed, right=of stat] (get) {GET};
+            \node[timed, below=of get] (leg) {SEARCH\_LEG};
+            \node[timed, left=of leg] (act) {SEARCH\_ACT};
+            \node[timed, left=of act] (upd) {UPDATE};
+            \node[timed, left=of upd] (del) {DELETE};
+            \draw[arr] (init) -- (ins);
+            \draw[arr] (ins) -- (stat);
+            \draw[arr] (stat) -- (get);
+            \draw[arr] (get) -- (leg);
+            \draw[arr] (leg) -- (act);
+            \draw[arr] (act) -- (upd);
+            \draw[arr] (upd) -- (del);
+        \end{tikzpicture}\\[0.2em]
+        {\scriptsize\itshape Solid = timed, dashed = not timed. Reads come before updates and deletes.}
+    \end{center}
+
+    \begin{columns}[T]
+        \begin{column}{0.48\textwidth}
+            \begin{block}{Timing}
+                \footnotesize
+                \begin{itemize}
+                    \item \textbf{6 runs}: 1 warm-up (ignored), then the \textbf{mean of 5}
+                    \item \texttt{System.nanoTime()} around the DAO call, \textbf{commit included}
+                    \item Loading JSON and emptying the DB are \textbf{not} timed
+                \end{itemize}
+            \end{block}
+        \end{column}
+        \begin{column}{0.48\textwidth}
+            \begin{block}{Fairness}
+                \footnotesize
+                \begin{itemize}
+                    \item Fixed seed: \textbf{same players}, same order, for all three
+                    \item Object caches \textbf{cleared} before each read
+                    \item OS and server caches stay \textbf{warm}, as on a running server
+                \end{itemize}
+            \end{block}
+        \end{column}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Protocol: The Six Operations}
+    \small
+    \begin{center}
+        \scriptsize
+        \renewcommand{\arraystretch}{1.3}
+        \begin{tabularx}{\linewidth}{>{\ttfamily}l
+                >{\raggedright\arraybackslash}X l}
+            \toprule
+            \textsf{\textbf{Operation}} & \textbf{One run} & \textbf{Touches} \\
+            \midrule
+            INSERT      & Save all $N$ players into an empty database, in \textbf{one transaction} & Whole dataset \\
+            GET         & Find a player by name and load \textbf{everything}: teams, members, inventory & One player \\
+            UPDATE      & Change the \textbf{quantity of one item} in a player's inventory & One value \\
+            DELETE      & Remove a player with teams, members and inventory & One player \\
+            \midrule
+            SEARCH\_LEG & Other players with a legendary Pokémon in \textbf{any} team & All players \\
+            SEARCH\_ACT & Other players with a legendary \textbf{Dragon} in their \textbf{active} team & All players \\
+            \bottomrule
+        \end{tabularx}
+    \end{center}
+
+    \begin{itemize}
+        \item \textbf{Four operations on profiles} (sign-up, login, play, close the account) and
+              \textbf{two searches} for matchmaking
+        \item The searches are opposite cases:
+              \texttt{SEARCH\_LEG} returns $\approx$ \textbf{72\,\%} of the players,
+              \texttt{SEARCH\_ACT} only $\approx$ \textbf{5\,\%}
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Protocol: Limits to Keep in Mind}
+    \begin{itemize}
+        \setlength{\itemsep}{0.6em}
+        \item \textbf{Only 5 measured runs}, no confidence interval\\
+              {\small $\Rightarrow$ do not over-read gaps of a few hundredths of a ms}
+        \item \textbf{One machine, one client}\\
+              {\small $\Rightarrow$ says nothing about concurrent access, where PostgreSQL should do better}
+        \item \textbf{PostgreSQL in Docker on Windows}\\
+              {\small $\Rightarrow$ each round-trip costs more, mostly visible on \texttt{GET} and \texttt{UPDATE}}
+        \item \textbf{No performance tuning}\\
+              {\small $\Rightarrow$ a tuned PostgreSQL (e.g.\ \texttt{COPY}) would give other absolute numbers}
+        \item \textbf{Different physical models}\\
+              {\small $\Rightarrow$ we compare a system \emph{and} the data model chosen for it}
+    \end{itemize}
 \end{frame}
 
 % ====================================================================
@@ -956,7 +1167,7 @@ Player player = playerBox
 \begin{frame}{Results: Searches Across All Players}
     \small
     {\footnotesize \texttt{SEARCH\_LEG}: players owning a legendary Pokémon in \textbf{any team} \hfill
-    \texttt{SEARCH\_ACT}: same, \textbf{active team only}}
+    \texttt{SEARCH\_ACT}: legendary \textbf{Dragon} in the \textbf{active team}}
 
     \begin{center}
         \begin{tikzpicture}
